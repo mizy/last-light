@@ -195,7 +195,7 @@ NPC 不会无理由加入队伍。加入关系必须来自可追溯的救援、�
 
 声音方向是现代城市逐渐失去秩序的环境声、低温风雪、地堡机械声、营火声和角色主题动机。末日前以收音机、车辆和商店环境声建立日常感，灾后保留同一地点的变形声景。
 
-技术方向采用 React、Vite、Three.js、WebGL、TypeScript、HTML/CSS 和 Storybook，计划使用 JSON 作为浏览器存档格式。首版无后端、账号和多人服务。早期企划中的 Unity / Godot 方案属于已被 Web 原型方案替换的探索选项。
+技术方向采用 React、Vite、Three.js、WebGL、TypeScript、HTML/CSS 和 Storybook，计划使用 JSON 作为浏览器存档格式。首版无后端、账号和多人服务。早期企划中的其他引擎方案属于已被 Web 原型方案替换的探索选项。
 
 ## 11. 开发路线
 
