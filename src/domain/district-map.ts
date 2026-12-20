@@ -1,4 +1,4 @@
-import type { Vec2 } from './demo'
+import type { Vec2 } from './types'
 
 export type DistrictRoad = { id: string; points: Vec2[]; width: number; tone: 'arterial' | 'residential' | 'service' }
 export type DistrictLot = { id: string; x: number; y: number; width: number; height: number; label: string; kind: 'apartment' | 'courtyard' | 'park' | 'utility' }

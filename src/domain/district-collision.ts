@@ -1,0 +1,48 @@
+import type { GameMode, Vec2 } from './types'
+import { districtMap } from './district-map'
+
+type CollisionState = {
+  mode: GameMode
+  player: { position: Vec2 }
+  buildings: ReadonlyArray<{ id: string; kind: string; position: Vec2 }>
+}
+
+export type CollisionBox = { id: string; x: number; y: number; width: number; height: number }
+
+const buildingSize: Record<string, { width: number; height: number }> = {
+  bunker: { width: 92, height: 72 }, cafe: { width: 84, height: 68 }, gas: { width: 100, height: 78 },
+  factory: { width: 120, height: 94 }, hospital: { width: 110, height: 82 }, checkpoint: { width: 108, height: 64 }, supermarket: { width: 98, height: 76 },
+}
+
+export function getMapBounds(mode: GameMode) {
+  return mode === 'district'
+    ? { x: 70, y: 70, right: 1600, bottom: 885 }
+    : { x: 45, y: 80, right: 1550, bottom: 980 }
+}
+
+export function getBuildingCollisionBoxes(state: CollisionState): CollisionBox[] {
+  return state.buildings.map(building => {
+    const size = buildingSize[building.kind] ?? { width: 86, height: 68 }
+    return { id: building.id, x: building.position.x - size.width / 2, y: building.position.y - size.height / 2, ...size }
+  })
+}
+
+function circleIntersectsBox(point: Vec2, radius: number, box: CollisionBox) {
+  const closestX = Math.max(box.x, Math.min(point.x, box.x + box.width))
+  const closestY = Math.max(box.y, Math.min(point.y, box.y + box.height))
+  return Math.hypot(point.x - closestX, point.y - closestY) < radius
+}
+
+export function resolvePlayerPosition(state: CollisionState, candidate: Vec2, radius = 18): Vec2 {
+  const bounds = getMapBounds(state.mode)
+  const bounded = { x: Math.max(bounds.x, Math.min(bounds.right, candidate.x)), y: Math.max(bounds.y, Math.min(bounds.bottom, candidate.y)) }
+  if (state.mode !== 'district') return bounded
+  const boxes = getBuildingCollisionBoxes(state)
+  if (!boxes.some(box => circleIntersectsBox(bounded, radius, box))) return bounded
+  const previous = state.player.position
+  const horizontalSlide = { x: bounded.x, y: previous.y }
+  if (!boxes.some(box => circleIntersectsBox(horizontalSlide, radius, box))) return horizontalSlide
+  const verticalSlide = { x: previous.x, y: bounded.y }
+  if (!boxes.some(box => circleIntersectsBox(verticalSlide, radius, box))) return verticalSlide
+  return previous
+}

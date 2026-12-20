@@ -25,8 +25,9 @@ import {
   type ControllerKind,
   type ResourceId,
   type Vec2,
-} from '../domain/demo'
-import { districtMap } from '../domain/district-map'
+  districtMap,
+} from '../domain'
+
 import './DemoScene.css'
 
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }

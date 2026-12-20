@@ -1,6 +1,6 @@
 # Last Light · Web 原型
 
-这是一个独立的 Web 游戏原型工作区。当前运行入口是《雪停之前》的 2D 俯视实时玩法 Demo，玩家在灾后郊区住宅小区中移动、搜刮、交涉、战斗并带领同伴行动。主角、同伴和 NPC 共用角色底层，未来可以接入人操控、NPC AI 或 Agent 控制。核心角色的加入必须有契约、恩情或共同经历作为来源。
+这是一个独立的 Web 游戏原型工作区。当前默认入口是《雪停之前》的 Web 3D 第一阶段纵切片，玩家在程序化郊区住宅区中移动、观察建筑和居民，并靠近目标触发现有领域交互。主角、同伴和 NPC 共用角色底层，未来可以接入人操控、NPC AI 或 Agent 控制。
 
 完整企划见 [`docs/game-design.md`](docs/game-design.md)《雪停之前》完整游戏企划。设计树见 [`docs/design-tree.md`](docs/design-tree.md)，首个可玩版本蓝图见 [`docs/vertical-slice-design.md`](docs/vertical-slice-design.md)，首个可玩版本详细规格见 [`docs/vertical-slice-spec.md`](docs/vertical-slice-spec.md)，首个可玩版本内容实现包见 [`docs/vertical-slice-content.md`](docs/vertical-slice-content.md)，首个可玩版本路线平衡见 [`docs/vertical-slice-balance.md`](docs/vertical-slice-balance.md)，设计冻结审查见 [`docs/design-freeze-review-v0.1.md`](docs/design-freeze-review-v0.1.md)，世界设计见 [`docs/world-design.md`](docs/world-design.md)，核心循环见 [`docs/core-loop.md`](docs/core-loop.md)，经济设计见 [`docs/economy-design.md`](docs/economy-design.md)，角色设计见 [`docs/character-design.md`](docs/character-design.md)，地堡设计见 [`docs/bunker-design.md`](docs/bunker-design.md)，探索设计见 [`docs/exploration-design.md`](docs/exploration-design.md)，敌人设计见 [`docs/enemy-design.md`](docs/enemy-design.md)，故事设计见 [`docs/story-design.md`](docs/story-design.md)，Roguelite 设计见 [`docs/roguelite-design.md`](docs/roguelite-design.md)，表现设计见 [`docs/presentation-design.md`](docs/presentation-design.md)，技术与生产设计见 [`docs/technical-production-design.md`](docs/technical-production-design.md)，设计与开发计划见 [`docs/development-plan.md`](docs/development-plan.md)，待确认决策见 [`docs/design-decisions.md`](docs/design-decisions.md)。
 
@@ -16,15 +16,19 @@ pnpm storybook
 
 ## 当前切片
 
-`src/ui/DemoScene.tsx` 是当前 2D 可玩切片。它使用俯视像素场景、角色跟随镜头、生成的郊区住宅区场景资产、实时资源变化、同伴跟随、场景内交互提示、移动端虚拟控制、战斗、远征节点和 Agent 操控接口。旧的 `SettlementScene` 仍保留为历史 Storybook 入口，不是当前游戏主入口。
+`src/ui/ThreeDemoScene.tsx` 是当前默认 3D 可玩切片。它使用 React Three Fiber、程序化低模、跟随相机、基础建筑碰撞、空间交互提示、桌面键盘和移动端触控输入。旧的 `DemoScene.tsx` 仍保留为 2D 行为参考，`SettlementScene` 仍保留为历史 Storybook 入口。
 
 ## 目录协议
 
 - `src/domain` 拥有游戏规则、状态和纯函数，不依赖 React、Storybook 或渲染实现。
-- `src/ui` 拥有场景投影和交互编排，只调用 `domain` 的公开类型与函数。
+- `src/domain/index.ts` 是领域公开入口。`src/ui` 通过它调用状态动作、地图数据、碰撞边界和世界投影，避免依赖领域内部文件。
+- `src/domain/demo.ts` 的输入是 `DemoState` 与原子动作参数，输出是新的 `DemoState`。`movePlayer`、`interact`、`stepSimulation` 和 `togglePause` 都是纯状态变换，副作用由调用方管理。
+- `src/domain/district-collision.ts` 提供 `getMapBounds(mode)` 和 `resolvePlayerPosition`。边界协议随 `district` 或 `logistics` 模式变化，建筑碰撞只作用于 `district` 模式，移动失败时保留上一位置。
+- `src/domain/district-map.ts` 输出固定郊区的道路、地块与环境物件数据。渲染器只读取这些数据，不写回地图状态。
+- `src/domain/world-projection.ts` 接收 `DemoState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。它只负责像素坐标到世界坐标的投影，不改变领域状态。
 - `src/*.stories.tsx` 只负责 Storybook 入口和展示参数。
 - `docs` 记录美术、机制、资产管线和后续验收标准。
 
 ## 当前假设
 
-第一版采用严格俯视 2D 像素风作为验证视觉。场景中的生成资产用于确定整体美术方向和 Demo 的可玩画面，后续可逐步拆分成地图瓦片、建筑对象、角色精灵和 UI 图标。字体使用远程 Google Fonts，离线发行前需要把字体转成本地资源。
+第一阶段采用固定斜视 Web 3D 作为验证视觉。场景物件使用程序化低模，避免引入来源不明的外部模型。字体使用远程 Google Fonts，离线发行前需要把字体转成本地资源。

@@ -1,5 +1,6 @@
-export type Vec2 = { x: number; y: number }
-export type GameMode = 'district' | 'logistics'
+import { getMapBounds, resolvePlayerPosition } from './district-collision'
+import type { GameMode, Vec2 } from './types'
+
 export type ControllerKind = 'human' | 'npc-ai' | 'agent' | 'script'
 export type ResourceId = 'food' | 'water' | 'fuel' | 'power' | 'medicine' | 'materials' | 'ammunition'
 
@@ -134,8 +135,6 @@ const logisticsBuildings: BuildingState[] = [
   { id: 'region.logistics.parking', name: '房车停车场', kind: 'parking', position: { x: 1200, y: 700 }, open: true, looted: false, repaired: false },
   { id: 'region.logistics.exit', name: '撤离点', kind: 'exit', position: { x: 1400, y: 180 }, open: true, looted: false, repaired: true },
 ]
-
-const mapBounds = (mode: GameMode) => mode === 'district' ? { x: 70, y: 70, right: 1600, bottom: 885 } : { x: 45, y: 80, right: 1550, bottom: 980 }
 
 const char = (id: string, name: string, role: string, position: Vec2, options: Partial<CharacterState> = {}): CharacterState => ({
   id, name, role, position, health: options.maxHealth ?? 100, maxHealth: options.maxHealth ?? 100, stamina: 100, cold: 0, injury: 0, joined: false, recruitable: false, controller: 'npc-ai', alive: true, active: true, ...options,
@@ -349,8 +348,8 @@ export function movePlayer(state: DemoState, direction: Vec2, deltaMs: number, s
   const d = normalize(direction)
   const speed = sprint ? 150 : crouch ? 48 : 82
   const nextPos = add(state.player.position, scale(d, speed * deltaMs / 1000))
-  const bounds = mapBounds(state.mode)
-  const player = { ...state.player, position: { x: clamp(nextPos.x, bounds.x, bounds.right), y: clamp(nextPos.y, bounds.y, bounds.bottom) }, stamina: clamp(state.player.stamina - (sprint ? 18 : -8) * deltaMs / 1000, 0, 100) }
+  const bounds = getMapBounds(state.mode)
+  const player = { ...state.player, position: resolvePlayerPosition(state, { x: clamp(nextPos.x, bounds.x, bounds.right), y: clamp(nextPos.y, bounds.y, bounds.bottom) }), stamina: clamp(state.player.stamina - (sprint ? 18 : -8) * deltaMs / 1000, 0, 100) }
   let next = { ...state, player, step: state.step + 1 }
   const followers = state.characters.filter(c => c.joined && c.alive && c.active)
   if (followers.length) {
@@ -381,7 +380,7 @@ export function moveActor(state: DemoState, actorId: string, direction: Vec2, de
   const d = normalize(direction)
   const speed = sprint ? 150 : crouch ? 48 : 82
   const nextPos = add(actor.position, scale(d, speed * deltaMs / 1000))
-  const bounds = mapBounds(state.mode)
+  const bounds = getMapBounds(state.mode)
   const position = { x: clamp(nextPos.x, bounds.x, bounds.right), y: clamp(nextPos.y, bounds.y, bounds.bottom) }
   if (state.enemies.some(enemy => enemy.id === actorId)) return { ...state, enemies: state.enemies.map(enemy => enemy.id === actorId ? { ...enemy, position } : enemy), step: state.step + 1 }
   return updateCharacter({ ...state, step: state.step + 1 }, actorId, { position })
