@@ -1,0 +1,1 @@
+{"root":["./src/main.tsx","./src/assets/campkit.tsx","./src/domain/demo.ts","./src/domain/district-map.ts","./src/domain/settlement.ts","./src/ui/demoscene.tsx","./src/ui/settlementscene.stories.tsx","./src/ui/settlementscene.tsx","./vite.config.ts"],"version":"5.9.3"}
