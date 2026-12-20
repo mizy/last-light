@@ -32,6 +32,10 @@
 @media (max-width: 900px) { .virtual-controls { display: flex; }.control-hint { display: none; }.scene-interaction-prompt { bottom: 92px; }.demo-stage { min-height: 68vh; }.demo-canvas { object-fit: cover; } }
 @media (max-width: 560px) { .demo-stage { min-height: 66vh; }.demo-stage::after { inset: 7px; }.scene-interaction-prompt { bottom: 98px; min-width: 170px; }.objective-chip { top: 38px; bottom: auto; left: 10px; right: 10px; max-width: none; }.objective-chip strong { font-size: 11px; }.stage-topline { top: 12px; }.virtual-controls { bottom: 12px; left: 10px; right: 10px; }.virtual-button { min-width: 39px; min-height: 39px; }.virtual-actions { grid-template-columns: repeat(2, 47px); }.resource-grid { gap: 4px; }.resource-card { min-height: 46px; }.demo-sidebar { border-top: 1px solid #2c4847; } }
 
+.demo-header-actions { display: flex; align-items: center; gap: 9px; }
+.install-button { border: 1px solid #d9a66f; border-radius: 2px; padding: 5px 8px; background: rgba(217,166,111,.12); color: #f0c58d; cursor: pointer; font: 10px 'DM Mono', monospace; }
+.install-button:hover { background: rgba(217,166,111,.24); }
+
 /* 运行时精灵图标。图标来自透明像素资产，资源卡不再使用文字占位。 */
 .art-icon { display: block; flex: 0 0 28px; width: 28px; height: 28px; background-image: url('/topdown-ui-icons.png'); background-repeat: no-repeat; background-size: 600% 200%; image-rendering: pixelated; }
 .art-food { background-position: 80% 0; }.art-water { background-position: 100% 0; }.art-fuel { background-position: 80% 0; filter: hue-rotate(250deg) saturate(.7); }.art-power { background-position: 40% 0; }.art-medicine { background-position: 20% 100%; }.art-materials { background-position: 40% 100%; }.art-ammunition { background-position: 0 100%; }

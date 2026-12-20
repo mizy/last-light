@@ -1,0 +1,13 @@
+{
+  "name": "Last Light · 雪停之前",
+  "short_name": "Last Light",
+  "description": "灾后郊区住宅区 2D 俯视实时玩法 Demo",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b161a",
+  "theme_color": "#0d1a1e",
+  "lang": "zh-CN",
+  "icons": [{ "src": "pwa-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

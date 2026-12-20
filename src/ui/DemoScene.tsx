@@ -29,6 +29,8 @@ import {
 import { districtMap } from '../domain/district-map'
 import './DemoScene.css'
 
+type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
+
 type Action =
   | { type: 'tick'; deltaMs: number }
   | { type: 'move'; direction: Vec2; deltaMs: number; sprint?: boolean; crouch?: boolean }
@@ -81,7 +83,16 @@ export function DemoScene() {
   const keysRef = useRef<Set<string>>(new Set())
   const [showLog, setShowLog] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   stateRef.current = state
+
+  useEffect(() => {
+    const onBeforeInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as BeforeInstallPromptEvent) }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall)
+  }, [])
+
+  const installApp = async () => { if (installPrompt) { await installPrompt.prompt(); setInstallPrompt(null) } }
 
   useEffect(() => {
     let frame = 0
@@ -159,7 +170,7 @@ export function DemoScene() {
       {state.currentEvent && <EventOverlay state={state} onChoice={choiceId => dispatch({ type: 'choice', choiceId })} />}
     </section>
     <aside className="demo-sidebar">
-      <header className="demo-header"><div className="demo-brand"><span>✦</span> LAST LIGHT</div><div className="demo-version">PLAYTEST 0.1</div></header>
+      <header className="demo-header"><div className="demo-brand"><span>✦</span> LAST LIGHT</div><div className="demo-header-actions">{installPrompt && <button className="install-button" onClick={installApp}>安装应用</button>}<div className="demo-version">PLAYTEST 0.1</div></div></header>
       <section className="time-block"><div><span className="section-kicker">WORLD CLOCK</span><strong>{formatGameTime(state.clock)}</strong></div><div className={`weather ${state.clock.minuteOfDay >= 1320 || state.clock.minuteOfDay < 360 ? 'night' : ''}`}>{state.clock.minuteOfDay >= 1320 || state.clock.minuteOfDay < 360 ? '夜间 · 风雪' : '白天 · 低温'}</div></section>
       <section className="resource-grid">{resourceOrder.map(id => <ResourceCard key={id} id={id} value={state.resources[id]} />)}</section>
       <section className={`population-card ${overCapacity ? 'over' : ''}`}><div><span>人口</span><strong>{activeCharacterCount} / {state.settlement.capacity}</strong></div><div className="pop-status">{overCapacity ? `超容 ${overCapacity} · 每日额外消耗` : state.settlement.population === state.settlement.capacity ? '容量已满' : '容量可用'}</div></section>
