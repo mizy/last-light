@@ -82,3 +82,5 @@ def build(name: str, skin: tuple[float, float, float], coat: tuple[float, float,
 
 build('wounded-survivor-male-fallback',(0.64,.42,.32),(.28,.34,.36),(.62,.42,.20))
 build('wounded-survivor-female-fallback',(.70,.48,.38),(.34,.16,.20),(.78,.70,.52))
+build('sera-v1',(0.72,.50,.42),(.10,.22,.25),(.92,.72,.30))
+build('protagonist-v1',(0.68,.46,.36),(.16,.18,.22),(.48,.64,.82))
