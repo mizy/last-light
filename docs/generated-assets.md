@@ -22,7 +22,8 @@ The runtime source is `src/assets/campKit.tsx`. It is intentionally a component 
 
 ## Still pending
 
-- Eve, protagonist, Sera and two wounded survivors: image-to-3D after the character sheets are locked.
+- Eve, protagonist and Sera now have Hunyuan 3D V3.6 GLBs under `public/assets/generated/characters/glb/`.
+- Two wounded survivors are included as small original procedural fallbacks. They are deliberately marked replaceable until a successful remote image-to-3D export is available.
 - Old water station: direct modeled environment set after the first scene layout is accepted.
 - Snow, rocks, trees and fire VFX: candidate free assets, license verification required before import.
 - Split the generated district image into production-ready tiles and independently controllable sprites.
@@ -33,3 +34,4 @@ The runtime source is `src/assets/campKit.tsx`. It is intentionally a component 
 - No external asset or unverified license was added.
 - Runtime sprite assets are copied into `public/` and are used without overwriting the source images in `docs/assets/`. The full gameplay effect image remains a concept reference and is no longer used as the district runtime background.
 - The kit keeps metric-ish scene proportions and has named collision-ready groups for the future asset manifest.
+- The 2026-12-21 character drop is recorded in `public/assets/generated/characters/manifest.json`; every binary has a SHA-256 entry and a source/status label.

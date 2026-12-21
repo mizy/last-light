@@ -1,0 +1,12 @@
+{
+  "drop": "2026-12-21-character-drop",
+  "pipeline": "Hunyuan 3D V3.6 image-to-3D; procedural fallback where remote export was unavailable",
+  "units": "meters",
+  "assets": [
+    {"assetId":"char.eve.v1","role":"team-leader","file":"glb/eve-v1.glb","source":"Hunyuan 3D V3.6","license":"project-generated","sha256":"e5a827cfeb7e67293d4ee6abdac1e97b5b20d74e3a726cec794236da0ac5483e","status":"ready"},
+    {"assetId":"char.sera.v1","role":"field-medic","file":"glb/sera-v1.glb","source":"Hunyuan 3D V3.6","license":"project-generated","sha256":"f2b93c99eee0d39c7fb4de4e88535dae98703714ac37939face9a2173b2915f3","status":"ready"},
+    {"assetId":"char.protagonist.v1","role":"playable-protagonist","file":"glb/protagonist-v1.glb","source":"Hunyuan 3D V3.6","license":"project-generated","sha256":"c0ae5eef8bc6b06b242fc3ecac51346e0d5e825fa9f348d289805de41cbea2bb","status":"ready"},
+    {"assetId":"char.wounded-survivor.male.v1","role":"wounded-survivor-male","file":"glb/wounded-survivor-male-fallback.glb","source":"procedural fallback","license":"original","sha256":"212c657bc27ca066da8fd805d37d51466cba36aa55134191a2c90c9e3fad6d40","status":"replaceable-placeholder"},
+    {"assetId":"char.wounded-survivor.female.v1","role":"wounded-survivor-female","file":"glb/wounded-survivor-female-fallback.glb","source":"procedural fallback","license":"original","sha256":"f574990fef369256c6647241af09b449c9752e15267f087a5e41a760b277573d","status":"replaceable-placeholder"}
+  ]
+}
