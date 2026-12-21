@@ -1,11 +1,14 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, Sparkles } from '@react-three/drei'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createWorldSnapshot, formatGameTime, projectDistrictPoint, districtMap, initialDemoState, interact, movePlayer, stepSimulation, togglePause, type DemoState, type Vec2, type WorldSnapshot } from '../domain'
 import './ThreeDemoScene.css'
+import { CharacterModel, preloadCharacterAssets, type CharacterAssetId } from '../assets/characterRegistry'
 
 const colorByKind: Record<string, string> = { bunker: '#c8905e', cafe: '#b87363', gas: '#d8b66a', factory: '#718c91', hospital: '#c6d5c8', checkpoint: '#8d9a83', supermarket: '#a9b88f' }
 const formatResource = (value: number) => Math.round(value).toString()
+
+preloadCharacterAssets()
 
 export function ThreeDemoScene({ initialMode = 'district' }: { initialMode?: 'district' } = {}) {
   const [state, setState] = useState<DemoState>(() => ({ ...initialDemoState, mode: initialMode }))
@@ -112,8 +115,10 @@ function Building({ point, name, kind, highlighted }: WorldSnapshot['buildings']
   </group>
 }
 
-function Player({ point }: { point: readonly [number, number, number] }) { return <group position={point}><mesh castShadow position={[0, 0.45, 0]}><capsuleGeometry args={[0.28, 0.55, 4, 8]} /><meshStandardMaterial color="#d2a06a" roughness={0.7} /></mesh><mesh castShadow position={[0, 1.05, 0]}><sphereGeometry args={[0.25, 12, 8]} /><meshStandardMaterial color="#e2c19a" roughness={0.9} /></mesh><pointLight color="#efbd73" intensity={1.3} distance={3} /></group> }
-function Actor({ point, name }: WorldSnapshot['actors'][number]) { return <group position={point}><mesh castShadow position={[0, 0.4, 0]}><capsuleGeometry args={[0.24, 0.48, 4, 8]} /><meshStandardMaterial color="#779e9a" /></mesh><mesh position={[0, 0.92, 0]}><sphereGeometry args={[0.21, 10, 8]} /><meshStandardMaterial color="#d0ad8c" /></mesh><Html position={[0, 1.35, 0]} center distanceFactor={13}><div className="world-label actor-label">{name}</div></Html></group> }
+function ModelFallback({ color = '#779e9a' }: { color?: string }) { return <><mesh castShadow position={[0, 0.45, 0]}><capsuleGeometry args={[0.24, 0.48, 4, 8]} /><meshStandardMaterial color={color} /></mesh><mesh position={[0, 0.98, 0]}><sphereGeometry args={[0.21, 10, 8]} /><meshStandardMaterial color="#d0ad8c" /></mesh></> }
+function AssetCharacter({ id, fallbackColor }: { id: CharacterAssetId; fallbackColor?: string }) { return <Suspense fallback={<ModelFallback color={fallbackColor} />}><CharacterModel id={id} fallback={<ModelFallback color={fallbackColor} />} /></Suspense> }
+function Player({ point }: { point: readonly [number, number, number] }) { return <group position={point}><AssetCharacter id="protagonist" fallbackColor="#d2a06a" /><pointLight color="#efbd73" intensity={1.3} distance={3} /></group> }
+function Actor({ point, name, id }: WorldSnapshot['actors'][number]) { const assetId: CharacterAssetId = id === 'eve' ? 'eve' : id === 'sela' ? 'sera' : id.includes('lin') || id.includes('martha') ? 'wounded-survivor-female' : 'wounded-survivor-male'; return <group position={point}><AssetCharacter id={assetId} /><Html position={[0, 1.8, 0]} center distanceFactor={13}><div className="world-label actor-label">{name}</div></Html></group> }
 function Prop({ x, y, kind }: { x: number; y: number; kind: string }) { const point = projectDistrictPoint({ x, y }, 0.2); if (kind === 'tree') return <group position={point}><mesh castShadow position={[0, 0.8, 0]}><cylinderGeometry args={[0.11, 0.16, 1.4, 7]} /><meshStandardMaterial color="#5b4940" /></mesh><mesh castShadow position={[0, 1.7, 0]}><coneGeometry args={[0.75, 1.8, 8]} /><meshStandardMaterial color="#436e60" /></mesh></group>; return <mesh position={point}><boxGeometry args={[0.35, 0.4, 0.35]} /><meshStandardMaterial color={kind === 'lamp' ? '#d9b66e' : '#7c8e85'} /></mesh> }
 
 function FollowCamera({ target }: { target: readonly [number, number, number] }) { const { camera } = useThree(); const current = useRef<[number, number, number]>([...target]); useFrame((_, delta) => { current.current[0] += (target[0] - current.current[0]) * Math.min(1, delta * 5); current.current[2] += (target[2] - current.current[2]) * Math.min(1, delta * 5); camera.position.set(current.current[0], 11, current.current[2] + 10); camera.lookAt(current.current[0], -0.2, current.current[2]); }); return null }
