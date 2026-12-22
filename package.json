@@ -11,7 +11,7 @@
     "assets:check": "bun tools/check-assets.ts",
     "rigging:check": "bun tools/check-rigging.ts",
     "p0:check": "bun tools/test-p0-loop.ts",
-    "check": "pnpm content:check && pnpm assets:check && pnpm test"
+    "check": "pnpm content:check && pnpm assets:check && pnpm test && pnpm p0:check"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",
