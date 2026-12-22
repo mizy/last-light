@@ -1,6 +1,6 @@
 {
-  "drop": "2026-12-21-character-drop",
-  "pipeline": "Hunyuan 3D V3.6 image-to-3D; procedural fallback where remote export was unavailable",
+  "drop": "2026-12-22-eve-api-export",
+  "pipeline": "Hunyuan 3D image-to-3D; non-pixel references only; procedural fallback where remote export is unavailable",
   "units": "meters",
   "assets": [
     {
@@ -12,7 +12,20 @@
       "sha256": "e5a827cfeb7e67293d4ee6abdac1e97b5b20d74e3a726cec794236da0ac5483e",
       "status": "rejected-pixel-source",
       "replacementConcept": "concepts/eve-source-v2.png",
-      "rejection": "Original source was pixel art; do not ship as final character."
+      "rejection": "Generated from the former pixel-art reference; do not ship as the final Eve character."
+    },
+    {
+      "assetId": "char.eve.v2",
+      "role": "team-leader",
+      "file": "glb/eve-v2.glb",
+      "source": "Hunyuan 3D V3.0 OpenAI-compatible API (image-to-3D)",
+      "license": "project-generated",
+      "sha256": "81a0b4af1ecdd2d380878fdf235d4470eb26fe9fe95ab860dd3352647ecccbef",
+      "status": "ready",
+      "jobId": "1526868308694982656",
+      "creditConsumed": 20,
+      "faceCount": 500000,
+      "reference": "concepts/eve-source-v2.png"
     },
     {
       "assetId": "char.sera.v1",

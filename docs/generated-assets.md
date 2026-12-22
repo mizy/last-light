@@ -22,7 +22,7 @@ The runtime source is `src/assets/campKit.tsx`. It is intentionally a component 
 
 ## Still pending
 
-- The first Eve Hunyuan GLB is **rejected**: its source image was pixel art and does not match the game direction. A clean non-pixel concept is now at `public/assets/generated/characters/concepts/eve-source-v2.png`; Eve must be regenerated from this kind of reference before being treated as production-ready.
+- Eve v2 is a non-pixel Hunyuan 3D API GLB and is now loaded by the runtime. The former Eve v1 from the pixel source remains rejected and archived only.
 - Sera, the protagonist and two wounded survivors are small original procedural GLB fallbacks, all marked `replaceable-placeholder`; do not treat them as Hunyuan outputs or spend additional quota on them.
 - Old water station: direct modeled environment set after the first scene layout is accepted.
 - Snow, rocks, trees and fire VFX: candidate free assets, license verification required before import.
@@ -34,4 +34,4 @@ The runtime source is `src/assets/campKit.tsx`. It is intentionally a component 
 - No external asset or unverified license was added.
 - Runtime sprite assets are copied into `public/` and are used without overwriting the source images in `docs/assets/`. The full gameplay effect image remains a concept reference and is no longer used as the district runtime background.
 - The kit keeps metric-ish scene proportions and has named collision-ready groups for the future asset manifest.
-- The 2026-12-21 character drop is recorded in `public/assets/generated/characters/manifest.json`; every binary has a SHA-256 entry and a source/status label.
+- The 2026-12-22 Eve API export is recorded in `public/assets/generated/characters/manifest.json` with job ID, 20-credit free-package consumption, SHA-256, and source/status labels. The runtime registry loads `glb/eve-v2.glb`.
