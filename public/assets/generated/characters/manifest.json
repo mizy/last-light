@@ -70,6 +70,32 @@
       "license": "original",
       "sha256": "f574990fef369256c6647241af09b449c9752e15267f087a5e41a760b277573d",
       "status": "replaceable-placeholder"
+    },
+    {
+      "assetId": "char.lin-zhixia.v1",
+      "role": "community-coordinator",
+      "file": "glb/lin-zhixia-v1.glb",
+      "source": "Hunyuan 3D V3.0 OpenAI-compatible API (image-to-3D)",
+      "license": "project-generated",
+      "sha256": "8a6c0c62cb4c567a8c90004aad0834aeb7471c8a112ed0366071579c6afb147b",
+      "status": "ready",
+      "jobId": "1526873447237435392",
+      "creditConsumed": 20,
+      "faceCount": 500000,
+      "reference": "concepts/lin-zhixia-generated.png"
+    },
+    {
+      "assetId": "char.xu-xingyao.v1",
+      "role": "mechanical-engineer",
+      "file": "glb/xu-xingyao-v1.glb",
+      "source": "Hunyuan 3D V3.0 OpenAI-compatible API (image-to-3D)",
+      "license": "project-generated",
+      "sha256": "4f01e4d4280df5a6bc3ac7bfc2b12ecfa365a83313a269c77c4bbf094a7c79d8",
+      "status": "ready",
+      "jobId": "1526873450899103744",
+      "creditConsumed": 20,
+      "faceCount": 500000,
+      "reference": "concepts/xu-xingyao-generated.png"
     }
   ]
 }

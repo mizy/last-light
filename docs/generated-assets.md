@@ -23,7 +23,7 @@ The runtime source is `src/assets/campKit.tsx`. It is intentionally a component 
 ## Still pending
 
 - Eve v2 is a non-pixel Hunyuan 3D API GLB and is now loaded by the runtime. The former Eve v1 from the pixel source remains rejected and archived only.
-- Sera and the protagonist now use non-pixel Hunyuan 3D API GLBs and are loaded by the runtime. The two wounded-survivor GLBs remain procedural placeholders.
+- Sera and the protagonist now use non-pixel Hunyuan 3D API GLBs and are loaded by the runtime. Lin Zhixia and Xu Xingyao are now also integrated as ready non-pixel Hunyuan GLBs. The two wounded-survivor GLBs remain procedural placeholders.
 - Old water station: direct modeled environment set after the first scene layout is accepted.
 - Snow, rocks, trees and fire VFX: candidate free assets, license verification required before import.
 - Split the generated district image into production-ready tiles and independently controllable sprites.
@@ -34,4 +34,4 @@ The runtime source is `src/assets/campKit.tsx`. It is intentionally a component 
 - No external asset or unverified license was added.
 - Runtime sprite assets are copied into `public/` and are used without overwriting the source images in `docs/assets/`. The full gameplay effect image remains a concept reference and is no longer used as the district runtime background.
 - The kit keeps metric-ish scene proportions and has named collision-ready groups for the future asset manifest.
-- The 2026-12-22 Eve, Sera and protagonist API exports are recorded in `public/assets/generated/characters/manifest.json` with job IDs, 20-credit-per-character free-package consumption, SHA-256, and source/status labels. The runtime registry loads `eve-v2.glb`, `sera-v2.glb` and `protagonist-v2.glb`.
+- The 2026-12-22 Eve, Sera, protagonist, Lin Zhixia and Xu Xingyao API exports are recorded in `public/assets/generated/characters/manifest.json` with job IDs, 20-credit-per-character free-package consumption, SHA-256, and source/status labels. The runtime registry loads `eve-v2.glb`, `sera-v2.glb`, `protagonist-v2.glb`, `lin-zhixia-v1.glb` and `xu-xingyao-v1.glb`.
