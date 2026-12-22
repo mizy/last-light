@@ -10,7 +10,9 @@
       "source": "Hunyuan 3D V3.6",
       "license": "project-generated",
       "sha256": "e5a827cfeb7e67293d4ee6abdac1e97b5b20d74e3a726cec794236da0ac5483e",
-      "status": "ready"
+      "status": "rejected-pixel-source",
+      "replacementConcept": "concepts/eve-source-v2.png",
+      "rejection": "Original source was pixel art; do not ship as final character."
     },
     {
       "assetId": "char.sera.v1",

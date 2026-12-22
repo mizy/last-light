@@ -1,6 +1,6 @@
 # Last Light · First asset drop
 
-The current 2D slice uses a generated top-down scene image as a visual production asset while the interaction and simulation remain data-driven. It gives the prototype a readable residential district without introducing unverified third-party licenses.
+The current slice is a 3D presentation direction. Pixel-art source images and pixel-style character assets are not part of the target visual language; any legacy top-down sprite references are temporary placeholders only. It gives the prototype a readable residential district without introducing unverified third-party licenses.
 
 ## Added
 
@@ -22,7 +22,7 @@ The runtime source is `src/assets/campKit.tsx`. It is intentionally a component 
 
 ## Still pending
 
-- Eve is the only Hunyuan 3D V3.6 GLB currently marked `ready`.
+- The first Eve Hunyuan GLB is **rejected**: its source image was pixel art and does not match the game direction. A clean non-pixel concept is now at `public/assets/generated/characters/concepts/eve-source-v2.png`; Eve must be regenerated from this kind of reference before being treated as production-ready.
 - Sera, the protagonist and two wounded survivors are small original procedural GLB fallbacks, all marked `replaceable-placeholder`; do not treat them as Hunyuan outputs or spend additional quota on them.
 - Old water station: direct modeled environment set after the first scene layout is accepted.
 - Snow, rocks, trees and fire VFX: candidate free assets, license verification required before import.
