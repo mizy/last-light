@@ -9,26 +9,25 @@
 ```bash
 pnpm install
 pnpm dev
-pnpm storybook
 ```
 
-`pnpm build` 验证生产构建，`pnpm build-storybook` 验证组件文档构建。
+`pnpm build` 验证生产构建，`pnpm check` 验证内容、资产和领域规则。
 
 ## 当前切片
 
-`src/ui/ThreeDemoScene.tsx` 是当前默认 3D 可玩切片。它使用 React Three Fiber、程序化低模、跟随相机、基础建筑碰撞、空间交互提示、桌面键盘和移动端触控输入。旧的 `DemoScene.tsx` 仍保留为 2D 行为参考，`SettlementScene` 仍保留为历史 Storybook 入口。
+`src/ui/GameScene.tsx` 是当前默认 3D 可玩切片。它使用 React Three Fiber、程序化低模、跟随相机、基础建筑碰撞、空间交互提示、桌面键盘和移动端触控输入。仓库只保留这条 Web 3D 运行时入口。
 
 ## 目录协议
 
-- `src/domain` 拥有游戏规则、状态和纯函数，不依赖 React、Storybook 或渲染实现。
+- `src/domain` 拥有游戏规则、状态和纯函数，不依赖 React、mz-3d-viewer 或渲染实现。
 - `src/domain/index.ts` 是领域公开入口。`src/ui` 通过它调用状态动作、地图数据、碰撞边界和世界投影，避免依赖领域内部文件。
-- `src/domain/demo.ts` 的输入是 `DemoState` 与原子动作参数，输出是新的 `DemoState`。`movePlayer`、`interact`、`stepSimulation` 和 `togglePause` 都是纯状态变换，副作用由调用方管理。
+- `src/domain/game-state.ts` 的输入是 `GameState` 与原子动作参数，输出是新的 `GameState`。`movePlayer`、`interact`、`stepSimulation` 和 `togglePause` 都是纯状态变换，副作用由调用方管理。
 - `src/domain/district-collision.ts` 提供 `getMapBounds(mode)` 和 `resolvePlayerPosition`。边界协议随 `district` 或 `logistics` 模式变化，建筑碰撞只作用于 `district` 模式，移动失败时保留上一位置。
 - `src/domain/district-map.ts` 输出固定郊区的道路、地块与环境物件数据。渲染器只读取这些数据，不写回地图状态。
-- `src/domain/world-projection.ts` 接收 `DemoState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。它只负责像素坐标到世界坐标的投影，不改变领域状态。
-- `src/*.stories.tsx` 只负责 Storybook 入口和展示参数。
+- `src/domain/world-projection.ts` 接收 `GameState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。它只负责像素坐标到世界坐标的投影，不改变领域状态。
+- `src/*.stories.tsx` 只负责 mz-3d-viewer 入口和展示参数。
 - `docs` 记录美术、机制、资产管线和后续验收标准。
 
 ## 当前假设
 
-第一阶段采用固定斜视 Web 3D 作为验证视觉。场景物件使用程序化低模，避免引入来源不明的外部模型。字体使用远程 Google Fonts，离线发行前需要把字体转成本地资源。
+第一阶段采用mz-3d-viewer 驱动的 Web 3D 作为验证视觉。场景物件使用程序化低模，避免引入来源不明的外部模型。字体使用远程 Google Fonts，离线发行前需要把字体转成本地资源。

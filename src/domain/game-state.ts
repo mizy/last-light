@@ -1,5 +1,6 @@
 import { getMapBounds, resolvePlayerPosition } from './district-collision'
-import type { GameMode, Vec2 } from './types'
+import { CONTENT_VERSION } from '../content'
+import type { BunkerUpgradeId, GameMode, GamePhase, PauseReason, Vec2 } from './types'
 
 export type ControllerKind = 'human' | 'npc-ai' | 'agent' | 'script'
 export type ResourceId = 'food' | 'water' | 'fuel' | 'power' | 'medicine' | 'materials' | 'ammunition'
@@ -71,6 +72,14 @@ export type ExpeditionState = {
   startedAt: number
 }
 export type DemoState = {
+  schemaVersion: number
+  contentVersion: string
+  worldSeed: string
+  phase: GamePhase
+  prepDay: number
+  money: number
+  bunkerUpgrades: Record<BunkerUpgradeId, boolean>
+  pausedBy: PauseReason
   clock: { absoluteMinutes: number; day: number; minuteOfDay: number; timeScale: number }
   mode: GameMode
   paused: boolean
@@ -143,9 +152,12 @@ const char = (id: string, name: string, role: string, position: Vec2, options: P
 const resourceBlank = (): ResourceState => ({ food: 0, water: 0, fuel: 0, power: 0, medicine: 0, materials: 0, ammunition: 0 })
 
 export const initialDemoState: DemoState = {
-  clock: { absoluteMinutes: 2 * 1440 + 600, day: 2, minuteOfDay: 600, timeScale: 4 },
+  schemaVersion: 1, contentVersion: CONTENT_VERSION, worldSeed: 'last-light-slice-001',
+  phase: 'preparation', prepDay: -7, money: 40,
+  bunkerUpgrades: { medical: false, workshop: false, water: false, gate: false }, pausedBy: null,
+  clock: { absoluteMinutes: -7 * 1440 + 600, day: -7, minuteOfDay: 600, timeScale: 4 },
   mode: 'district', paused: false,
-  player: char('player', '主角', '地堡继承人', { x: 835, y: 755 }, { controller: 'human', maxHealth: 100 }),
+  player: char('player', '主角', '地堡继承人', { x: 835, y: 700 }, { controller: 'human', maxHealth: 100 }),
   party: [],
   characters: [
     char('sela', '塞拉', '护契侍女', { x: 875, y: 755 }, { joined: true, recruitable: true, controller: 'npc-ai', maxHealth: 110 }),
@@ -157,10 +169,10 @@ export const initialDemoState: DemoState = {
   ],
   enemies: [],
   buildings: districtBuildings.map(b => ({ ...b })),
-  resources: { food: 20, water: 16, fuel: 8, power: 10, medicine: 3, materials: 8, ammunition: 12 },
+  resources: { food: 60, water: 40, fuel: 20, power: 30, medicine: 8, materials: 20, ammunition: 18 },
   settlement: { population: 2, capacity: 4, morale: 60, trust: 50, threat: 0, security: 50 },
-  flags: { signal: false, eveContact: false, eveAccepted: false, eveAided: false, vehicleRepaired: false, linFound: false, xuFound: false, driverRescued: false, raidDone: false, completed: false, warehouseLooted: false, workshopCleared: false, raiderCampResolved: false },
-  objective: '前往咖啡厅或加油站寻找求救信号',
+  flags: { signal: false, eveContact: false, eveAccepted: false, eveAided: false, eveOutside: false, eveRefused: false, vehicleRepaired: false, vehicleUnavailable: false, linFound: false, xuFound: false, driverRescued: false, raidDone: false, completed: false, warehouseLooted: false, workshopCleared: false, raiderCampResolved: false, shelterSettled: false, returnPending: false, act2ChoiceMade: false, prepBunkerInspected: false, prepGeneratorRepaired: false, prepWaterRepaired: false, prepStorageExpanded: false, prepRouteChecked: false, prepMedicineReady: false, prepFoodReady: false, prepSignalIgnored: false, prepGateReinforced: false, prepContactEscorted: false },
+  objective: '前往地堡确认灾难预警',
   currentEvent: null,
   eventLog: [{ id: 'start', text: '地堡在风雪中恢复应急照明。先确认这片城区还有谁活着。', time: 2 * 1440 + 600, kind: 'info' }],
   expedition: null,
@@ -223,6 +235,7 @@ function startEveEvent(state: DemoState): DemoState {
   return { ...state, currentEvent: makeChoiceEvent('eve.contact', '白布来客', '伊芙扶着伤员停在医院外。她没有要求你相信她，只要求给伤员一晚时间。', [
     { id: 'eve.accept', label: '接纳她们进入地堡', detail: '食物 -6，净水 -3，人口 +3，进入超容' },
     { id: 'eve.limited_aid', label: '只提供有限援助', detail: '食物 -3，药品 -1，伊芙留在外围' },
+    { id: 'eve.outside_shelter', label: '让她们留在外围', detail: '资源不变，信任 -2，伤员状态恶化' },
     { id: 'eve.refuse', label: '拒绝，让她们离开', detail: '士气 -3，信任 -5，失去净水线' },
   ], '伊芙') }
 }
@@ -245,6 +258,130 @@ function startRaidEvent(state: DemoState): DemoState {
   ], '塞拉') }
 }
 
+function startPreparationEvent(state: DemoState): DemoState {
+  const day = state.prepDay
+  const events: Record<number, ActiveEvent> = {
+    [-7]: makeChoiceEvent('prep.day7', '确认预警', '新闻里的高能异常只剩七天。你需要先确认地堡能否撑过第一晚。', [
+      { id: 'prep7.inspect_bunker', label: '查看地堡维修记录', detail: '确认发电机和净水站只能优先修复一项' },
+      { id: 'prep7.investigate_lab', label: '调查高能实验设施', detail: '获得实验区传闻，保留后续线索' },
+      { id: 'prep7.visit_cafe', label: '访问咖啡厅', detail: '提前听见城区里的求救传闻' },
+    ]),
+    [-6]: makeChoiceEvent('prep.day6', '地堡优先级', '维修记录确认有一处关键设施能在灾难前恢复。仓库扩建会提高资源容量。', [
+      { id: 'prep6.repair_generator', label: '修复发电机', detail: '建材 -8，每日额外提供电力', disabled: state.resources.materials < 8 },
+      { id: 'prep6.repair_water', label: '修复净水站', detail: '建材 -8，每日额外生产净水', disabled: state.resources.materials < 8 },
+      { id: 'prep6.expand_storage', label: '扩建仓库', detail: '建材 -8，资源容量提高', disabled: state.resources.materials < 8 },
+    ]),
+    [-5]: makeChoiceEvent('prep.day5', '采购压力', '还有四十点现金。每一项采购都会挤压其他准备。', [
+      { id: 'prep5.work', label: '外出工作', detail: '金钱 +30' },
+      { id: 'prep5.buy_food', label: '采购食物', detail: '金钱 -20，食物 +12', disabled: state.money < 20 },
+      { id: 'prep5.buy_medicine', label: '采购药品', detail: '金钱 -20，药品 +4', disabled: state.money < 20 },
+      { id: 'prep5.buy_fuel', label: '采购燃料', detail: '金钱 -20，燃料 +8', disabled: state.money < 20 },
+      { id: 'prep5.borrow', label: '借贷', detail: '金钱 +50，后续留下债务标记' },
+    ]),
+    [-4]: makeChoiceEvent('prep.day4', '塞拉的安排', '塞拉把路线图铺在工作台上。她只能先做一件准备工作。', [
+      { id: 'prep4.organize_shelter', label: '整理地堡', detail: '士气 +3，降低早期风险' },
+      { id: 'prep4.check_route', label: '调查撤离路线', detail: '房车远征的准备时间减少' },
+      { id: 'prep4.contact_old_relations', label: '联系旧关系', detail: '伊芙事件的信任压力降低' },
+    ], '塞拉'),
+    [-3]: makeChoiceEvent('prep.day3', '伊芙线索', '旧水站队的通信被截获。你要为可能到来的伤员留出资源。', [
+      { id: 'prep3.prepare_medicine', label: '准备药品', detail: '药品 -2，降低伤员风险', disabled: state.resources.medicine < 2 },
+      { id: 'prep3.prepare_food', label: '准备食物', detail: '食物 -6，接纳后的士气更高', disabled: state.resources.food < 6 },
+      { id: 'prep3.ignore_signal', label: '忽略线索', detail: '保留资源，伊芙状态会恶化' },
+    ], '无线电'),
+    [-2]: makeChoiceEvent('prep.day2', '房车选择', '车库里有一辆还能修复的房车。维修会消耗建材，拆解则能立即回收材料。', [
+      { id: 'prep2.repair_vehicle', label: '修复房车', detail: '建材 -8，灾后可驾驶远征', disabled: state.resources.materials < 8 },
+      { id: 'prep2.dismantle_vehicle', label: '拆解房车', detail: '建材 +4，失去远征车辆' },
+      { id: 'prep2.defer_vehicle', label: '暂不处理', detail: '灾后需要额外一次修复行动' },
+    ]),
+    [-1]: makeChoiceEvent('prep.day1', '秩序崩坏', '城区的秩序开始失效。你只能在黑暗降临前完成一项紧急行动。', [
+      { id: 'prep1.save_medicine', label: '抢救药品', detail: '药品 +4' },
+      { id: 'prep1.get_fuel', label: '获取燃料', detail: '燃料 +8，弹药 -2', disabled: state.resources.ammunition < 2 },
+      { id: 'prep1.reinforce_gate', label: '加固入口', detail: '建材 -6，第一次袭扰损失降低', disabled: state.resources.materials < 6 },
+      { id: 'prep1.escort_contact', label: '护送旧关系', detail: '信任 +6，消耗三小时' },
+    ]),
+  }
+  return { ...state, currentEvent: events[day] ?? null }
+}
+
+function startShelterEvent(state: DemoState): DemoState {
+  return { ...state, currentEvent: makeChoiceEvent('shelter.day1', '灾后第一天', '地堡封闭后，第一份日报落在桌面上。先决定要把有限的电力用在哪里。', [
+    { id: 'shelter1.repair_power', label: '修复基础电力', detail: '电力 +2，威胁 +1' },
+    { id: 'shelter1.check_radio', label: '调查无线电', detail: '确认伊芙的求救信号' },
+    { id: 'shelter1.organize_supplies', label: '整理仓库', detail: '士气 +2，补给清点完成' },
+  ]) }
+}
+
+function startReturnEvent(state: DemoState): DemoState {
+  return { ...state, currentEvent: makeChoiceEvent('return.settlement', '远征返回结算', '带回来的物资已经放到地堡门口。你要先照顾伤员，还是先把这次路线记录整理出来？', [
+    { id: 'return1.treat_wounded', label: '治疗伤员', detail: '药品 -1，恢复一名伤员', disabled: state.resources.medicine < 1 },
+    { id: 'return1.store_resources', label: '清点并入库', detail: '士气 +1，补给进入地堡' },
+    { id: 'return1.review_logs', label: '复盘远征日志', detail: '解锁高能实验区线索' },
+  ]) }
+}
+
+function startUpgradeEvent(state: DemoState): DemoState {
+  return { ...state, currentEvent: makeChoiceEvent('bunker.upgrade', '地堡升级', '物流区带回的材料只够完成一项基础升级。选择会改变下一次袭扰的风险。', [
+    { id: 'upgrade.medical', label: '启用医疗室', detail: '建材 -10，电力 -2，夜间治疗伤员', disabled: state.resources.materials < 10 || state.resources.power < 2 },
+    { id: 'upgrade.workshop', label: '启用制造间', detail: '建材 -10，电力 -2，后续修理更容易', disabled: state.resources.materials < 10 || state.resources.power < 2 },
+    { id: 'upgrade.water', label: '升级净水站', detail: '建材 -8，电力 -1，每日净水产出提高', disabled: state.resources.materials < 8 || state.resources.power < 1 },
+    { id: 'upgrade.gate', label: '升级防爆门', detail: '建材 -10，袭扰损失降低', disabled: state.resources.materials < 10 },
+  ]) }
+}
+
+function startAct2Event(state: DemoState): DemoState {
+  return { ...state, currentEvent: makeChoiceEvent('act2.hook', '高能实验区的信号', '远处的灯在雪线后重新亮起。你可以把地堡关成一个安全的壳，也可以向新的幸存者开放入口。', [
+    { id: 'hook.close_bunker', label: '关闭地堡', detail: '安全 +1，保持封闭' },
+    { id: 'hook.open_settlement', label: '开放聚落', detail: '人口容量 +2，威胁 +1，迎来更多线索' },
+    { id: 'hook.record_signal', label: '记录信号后观望', detail: '获得高能实验区线索，暂不改变入口' },
+  ]) }
+}
+
+function startSummaryEvent(state: DemoState): DemoState {
+  return { ...state, currentEvent: makeChoiceEvent('slice.summary', '首个切片完成', '你已经看到一次准备、远征、结算、升级和袭扰的完整后果。第二幕从这条高能信号继续。', [
+    { id: 'summary.continue', label: '继续保留当前世界', detail: '停在第二幕开端，后续内容仍可接入' },
+    { id: 'summary.restart', label: '重新开始', detail: '回到第 -7 天，保留本地设置' },
+    { id: 'summary.exit', label: '返回标题', detail: '先保存当前世界' },
+  ]) }
+}
+
+function advancePreparationDay(state: DemoState): DemoState {
+  if (state.prepDay === -1) {
+    const next = withClock({ ...state, phase: 'disaster', prepDay: 0, objective: '在灾难中回到地堡', flags: { ...state.flags, prepComplete: true } }, 600)
+    return { ...next, currentEvent: makeChoiceEvent('disaster.day0', '灾难发生', '连续闪光穿过雪幕，电网在同一刻停止。塞拉已经进入地堡，而你还在城区外。', [{ id: 'disaster.enter_shelter', label: '沿备用维护通道回到地堡', detail: '塞拉折返救回主角，地堡正式封闭' }]) }
+  }
+  const nextDay = state.prepDay + 1
+  return log(withClock({ ...state, prepDay: nextDay, objective: `前往地堡确认第 ${nextDay} 天准备行动` }, state.clock.absoluteMinutes + 1440), `准备期进入第 ${nextDay} 天。`, 'info')
+}
+
+function completePreparationEvent(state: DemoState, choiceId: string): DemoState {
+  let next = state
+  if (choiceId === 'prep7.inspect_bunker') next.flags = { ...next.flags, prepBunkerInspected: true }
+  if (choiceId === 'prep7.investigate_lab') next.flags = { ...next.flags, labRumor: true }
+  if (choiceId === 'prep7.visit_cafe') next.flags = { ...next.flags, signal: true }
+  if (choiceId === 'prep6.repair_generator') { next.resources = { ...next.resources, materials: next.resources.materials - 8 }; next.flags = { ...next.flags, prepGeneratorRepaired: true } }
+  if (choiceId === 'prep6.repair_water') { next.resources = { ...next.resources, materials: next.resources.materials - 8 }; next.flags = { ...next.flags, prepWaterRepaired: true } }
+  if (choiceId === 'prep6.expand_storage') { next.resources = { ...next.resources, materials: next.resources.materials - 8 }; next.flags = { ...next.flags, prepStorageExpanded: true } }
+  if (choiceId === 'prep5.work') next.money += 30
+  if (choiceId === 'prep5.buy_food') { next.money -= 20; next.resources = { ...next.resources, food: next.resources.food + 12 } }
+  if (choiceId === 'prep5.buy_medicine') { next.money -= 20; next.resources = { ...next.resources, medicine: next.resources.medicine + 4 } }
+  if (choiceId === 'prep5.buy_fuel') { next.money -= 20; next.resources = { ...next.resources, fuel: next.resources.fuel + 8 } }
+  if (choiceId === 'prep5.borrow') { next.money += 50; next.flags = { ...next.flags, debt: true } }
+  if (choiceId === 'prep4.organize_shelter') next.settlement = { ...next.settlement, morale: clamp(next.settlement.morale + 3) }
+  if (choiceId === 'prep4.check_route') next.flags = { ...next.flags, prepRouteChecked: true }
+  if (choiceId === 'prep4.contact_old_relations') next.flags = { ...next.flags, contactTrustReduced: true }
+  if (choiceId === 'prep3.prepare_medicine') { next.resources = { ...next.resources, medicine: next.resources.medicine - 2 }; next.flags = { ...next.flags, prepMedicineReady: true } }
+  if (choiceId === 'prep3.prepare_food') { next.resources = { ...next.resources, food: next.resources.food - 6 }; next.flags = { ...next.flags, prepFoodReady: true } }
+  if (choiceId === 'prep3.ignore_signal') next.flags = { ...next.flags, prepSignalIgnored: true }
+  if (choiceId === 'prep2.repair_vehicle') { next.resources = { ...next.resources, materials: next.resources.materials - 8 }; next.flags = { ...next.flags, vehicleRepaired: true } }
+  if (choiceId === 'prep2.dismantle_vehicle') { next.resources = { ...next.resources, materials: next.resources.materials + 4 }; next.flags = { ...next.flags, vehicleUnavailable: true } }
+  if (choiceId === 'prep2.defer_vehicle') next.flags = { ...next.flags, vehicleDeferred: true }
+  if (choiceId === 'prep1.save_medicine') next.resources = { ...next.resources, medicine: next.resources.medicine + 4 }
+  if (choiceId === 'prep1.get_fuel') next.resources = { ...next.resources, fuel: next.resources.fuel + 8, ammunition: next.resources.ammunition - 2 }
+  if (choiceId === 'prep1.reinforce_gate') { next.resources = { ...next.resources, materials: next.resources.materials - 6 }; next.flags = { ...next.flags, prepGateReinforced: true } }
+  if (choiceId === 'prep1.escort_contact') { next.settlement = { ...next.settlement, trust: clamp(next.settlement.trust + 6) }; next.flags = { ...next.flags, prepContactEscorted: true }; next = withClock(next, next.clock.absoluteMinutes + 180) }
+  return log(advancePreparationDay(next), `已完成第 ${state.prepDay} 天的准备行动。`, 'success')
+}
+
 function enterLogistics(state: DemoState, vehicle: boolean): DemoState {
   const carried = resourceBlank()
   const take = (key: ResourceId, amount: number) => { const actual = Math.min(state.resources[key], amount); carried[key] = actual; return actual }
@@ -254,7 +391,7 @@ function enterLogistics(state: DemoState, vehicle: boolean): DemoState {
   if (vehicle) resources.fuel = Math.max(0, resources.fuel - 3)
   const expedition: ExpeditionState = { vehicle, carried, loot: resourceBlank(), objectiveDone: false, driverRescued: false, currentNode: 'region.logistics.tollgate', startedAt: state.clock.absoluteMinutes }
   const expeditionMembers = state.characters.filter(c => c.joined && c.alive).map((c, index) => ({ ...c, active: true, position: { x: 90, y: 445 + index * 24 } }))
-  return log({ ...state, mode: 'logistics', buildings: logisticsBuildings.map(b => ({ ...b })), resources, expedition, enemies: [], objective: '穿过收费站，取得房车零件', currentEvent: null, player: { ...state.player, position: { x: 110, y: 420 } }, party: expeditionMembers, characters: state.characters.map(c => c.joined ? { ...c, active: true, position: { x: 90, y: 445 } } : c) }, vehicle ? '房车驶向东部物流区。' : '你们背着物资徒步进入物流区，寒冷开始上升。', 'info')
+  return log({ ...state, mode: 'logistics', phase: 'expedition', buildings: logisticsBuildings.map(b => ({ ...b })), resources, expedition, enemies: [], objective: '穿过收费站，取得房车零件', currentEvent: null, player: { ...state.player, position: { x: 110, y: 420 } }, party: expeditionMembers, characters: state.characters.map(c => c.joined ? { ...c, active: true, position: { x: 90, y: 445 } } : c) }, vehicle ? '房车驶向东部物流区。' : '你们背着物资徒步进入物流区，寒冷开始上升。', 'info')
 }
 
 function returnFromLogistics(state: DemoState): DemoState {
@@ -262,7 +399,7 @@ function returnFromLogistics(state: DemoState): DemoState {
   const resources = cloneResources(state.resources)
   ;(['food', 'water', 'fuel', 'power', 'medicine', 'materials', 'ammunition'] as ResourceId[]).forEach(k => { resources[k] += state.expedition!.loot[k] })
   const completed = state.expedition.objectiveDone || state.expedition.loot.materials > 0
-  const next = { ...state, mode: 'district' as GameMode, buildings: districtBuildings.map(b => ({ ...b })), resources, expedition: null, enemies: [], player: { ...state.player, position: { x: 835, y: 755 } }, party: [], objective: '返回地堡查看资源和伤势', characters: state.characters.map(c => c.id === 'sela' || c.joined ? { ...c, active: true, position: { x: 875, y: 755 } } : c), flags: { ...state.flags, driverRescued: state.flags.driverRescued || state.expedition.driverRescued } }
+  const next = { ...state, mode: 'district' as GameMode, phase: 'return' as GamePhase, buildings: districtBuildings.map(b => ({ ...b })), resources, expedition: null, enemies: [], player: { ...state.player, position: { x: 835, y: 755 } }, party: [], objective: '返回地堡查看资源和伤势', characters: state.characters.map(c => c.id === 'sela' || c.joined ? { ...c, active: true, position: { x: 875, y: 755 } } : c), flags: { ...state.flags, driverRescued: state.flags.driverRescued || state.expedition.driverRescued, returnPending: true } }
   return log(next, completed ? '远征成功返回。房车零件和物流区线索已经带回地堡。' : '远征撤离。你们带回了有限物资，但主要目标还未完成。', completed ? 'success' : 'warning')
 }
 
@@ -278,7 +415,27 @@ function spawnEnemies(state: DemoState, kind: EnemyState['kind'], position: Vec2
 
 function completeEvent(state: DemoState, event: ActiveEvent, choiceId: string): DemoState {
   let next: DemoState = { ...state, currentEvent: null }
-  if (event.id === 'eve.contact') {
+  if (event.id.startsWith('prep.day')) {
+    return completePreparationEvent(next, choiceId)
+  } else if (event.id === 'disaster.day0') {
+    if (choiceId !== 'disaster.enter_shelter') return state
+    next = withClock({ ...next, phase: 'shelter', objective: '前往地堡完成灾后结算', player: { ...next.player, position: { x: 835, y: 700 } }, flags: { ...next.flags, disasterStarted: true } }, 1440 + 600)
+    return log(next, '塞拉通过备用维护通道把主角带回地堡，城区进入黑暗。', 'danger')
+  } else if (event.id === 'shelter.day1') {
+    next.flags = { ...next.flags, shelterSettled: true }
+    if (choiceId === 'shelter1.repair_power') {
+      next.resources = { ...next.resources, power: next.resources.power + 2 }
+      next.settlement = { ...next.settlement, threat: next.settlement.threat + 1 }
+    } else if (choiceId === 'shelter1.check_radio') {
+      next.flags = { ...next.flags, signal: true }
+      next.objective = '前往医院或地堡处理伊芙的求救信号'
+    } else {
+      next.settlement = { ...next.settlement, morale: clamp(next.settlement.morale + 2) }
+      next.objective = '前往医院或地堡处理伊芙的求救信号'
+    }
+    next.phase = 'shelter'
+    return log(next, '灾后第一份地堡结算已经完成。', 'success')
+  } else if (event.id === 'eve.contact') {
     next = { ...next, flags: { ...next.flags, eveContact: true }, objective: '准备队伍和远征资源' }
     if (choiceId === 'eve.accept') {
       next.resources = { ...next.resources, food: Math.max(0, next.resources.food - 6), water: Math.max(0, next.resources.water - 3) }
@@ -291,8 +448,13 @@ function completeEvent(state: DemoState, event: ActiveEvent, choiceId: string): 
       next.settlement = { ...next.settlement, trust: clamp(next.settlement.trust + 5) }
       next.flags = { ...next.flags, eveAided: true }
       next = log(next, '你把药品和食物交给伊芙，她留在外围继续照顾伤员。', 'success')
+    } else if (choiceId === 'eve.outside_shelter') {
+      next.settlement = { ...next.settlement, trust: clamp(next.settlement.trust - 2) }
+      next.flags = { ...next.flags, eveOutside: true }
+      next = log(next, '伊芙和伤员留在地堡外围，风雪让她们的状态开始恶化。', 'warning')
     } else {
       next.settlement = { ...next.settlement, trust: clamp(next.settlement.trust - 5), morale: clamp(next.settlement.morale - 3) }
+      next.flags = { ...next.flags, eveRefused: true }
       next = log(next, '伊芙扶着伤员离开。无线电里的水站线索也随之中断。', 'warning')
     }
   } else if (event.id === 'expedition.prepare') {
@@ -326,12 +488,52 @@ function completeEvent(state: DemoState, event: ActiveEvent, choiceId: string): 
     if (choiceId === 'driver.rescue') { next.resources = { ...next.resources, medicine: Math.max(0, next.resources.medicine - 1) }; next.expedition!.driverRescued = true; next.expedition!.objectiveDone = true; next.flags = { ...next.flags, driverRescued: true }; next.objective = '前往撤离点带回高能实验区线索'; next = log(next, '司机交出一张被雪水浸透的路线图，标出了高能实验区入口。', 'success') }
     else if (choiceId === 'driver.water') { next.expedition!.driverRescued = true; next.objective = '前往撤离点带回有限路线信息'; next = log(next, '你给司机净水，他只来得及说出“西边的灯还亮着”。', 'info') }
     else { next.objective = '前往撤离点'; next = log(next, '你留下司机，带着已经搜到的零件撤离。', 'warning') }
+  } else if (event.id === 'return.settlement') {
+    if (choiceId === 'return1.treat_wounded') {
+      next.resources = { ...next.resources, medicine: Math.max(0, next.resources.medicine - 1) }
+      next.characters = next.characters.map(character => character.id === 'eve' ? { ...character, injury: Math.max(0, character.injury - 1), health: Math.min(character.maxHealth, character.health + 15) } : character)
+    } else if (choiceId === 'return1.store_resources') {
+      next.settlement = { ...next.settlement, morale: clamp(next.settlement.morale + 1) }
+    } else {
+      next.flags = { ...next.flags, labRumor: true }
+    }
+    next.phase = 'upgrade'
+    next.objective = '在地堡选择一项基础升级'
+    return log(next, '远征结算完成，地堡进入升级阶段。', 'success')
+  } else if (event.id === 'bunker.upgrade') {
+    const costs: Record<string, { materials: number; power: number }> = { 'upgrade.medical': { materials: 10, power: 2 }, 'upgrade.workshop': { materials: 10, power: 2 }, 'upgrade.water': { materials: 8, power: 1 }, 'upgrade.gate': { materials: 10, power: 0 } }
+    const upgrade = costs[choiceId]
+    if (upgrade) {
+      next.resources = { ...next.resources, materials: next.resources.materials - upgrade.materials, power: next.resources.power - upgrade.power }
+      const id = choiceId.replace('upgrade.', '') as BunkerUpgradeId
+      next.bunkerUpgrades = { ...next.bunkerUpgrades, [id]: true }
+    }
+    next.phase = 'raid'
+    next.objective = '回到地堡入口处理即将到来的袭扰'
+    return log(next, `地堡升级完成：${choiceId.replace('upgrade.', '')}。`, 'success')
   } else if (event.id === 'raid.small') {
     if (choiceId === 'raid.defend') { next.resources = { ...next.resources, ammunition: Math.max(0, next.resources.ammunition - 4) }; next.settlement = { ...next.settlement, security: clamp(next.settlement.security + 4), threat: Math.max(0, next.settlement.threat - 1) }; next = log(next, '你用弹药守住了防爆门。', 'success') }
     else if (choiceId === 'raid.negotiate') { const useFuel = next.resources.food < 4; next.resources = { ...next.resources, food: useFuel ? next.resources.food : next.resources.food - 4, fuel: useFuel ? Math.max(0, next.resources.fuel - 2) : next.resources.fuel }; next.settlement = { ...next.settlement, threat: Math.max(0, next.settlement.threat - 2), trust: clamp(next.settlement.trust + 2) }; next = log(next, '谈判换来一晚安静，但地堡的位置已经暴露。', 'success') }
     else if (choiceId === 'raid.hide') { next.settlement = { ...next.settlement, threat: Math.max(0, next.settlement.threat - 1), security: Math.max(0, next.settlement.security - 3) }; next = log(next, '你关闭灯光，让一个设施停摆 24 个游戏小时。', 'warning') }
     else { next.resources = { ...next.resources, fuel: Math.max(0, next.resources.fuel - 3) }; next.settlement = { ...next.settlement, security: Math.max(0, next.settlement.security - 5) }; next = log(next, '伤员被转移了，但入口受到损坏。', 'warning') }
-    next.flags = { ...next.flags, raidDone: true }; next.objective = '查看地堡状态和高能实验区线索'
+    next.flags = { ...next.flags, raidDone: true }; next.phase = 'act2'; next.objective = '查看地堡状态和高能实验区线索'
+  } else if (event.id === 'act2.hook') {
+    if (choiceId === 'hook.close_bunker') {
+      next.flags = { ...next.flags, act2ChoiceMade: true, settlementEntryClosed: true }
+      next.settlement = { ...next.settlement, security: clamp(next.settlement.security + 1) }
+    } else if (choiceId === 'hook.open_settlement') {
+      next.flags = { ...next.flags, act2ChoiceMade: true, settlementEntryOpen: true }
+      next.settlement = { ...next.settlement, capacity: next.settlement.capacity + 2, threat: next.settlement.threat + 1 }
+    } else {
+      next.flags = { ...next.flags, act2ChoiceMade: true, labRumor: true }
+    }
+    next.phase = 'summary'
+    next.objective = '首个切片完成，可继续探索第二幕开端'
+    return log(startSummaryEvent(next), '高能实验区的信号已经记录。首个切片进入阶段性总结。', 'success')
+  } else if (event.id === 'slice.summary') {
+    if (choiceId === 'summary.continue') return { ...next, phase: 'summary', objective: '第二幕开端：等待后续内容接入' }
+    if (choiceId === 'summary.restart') return resetDemo()
+    return { ...next, paused: true, pausedBy: 'manual', objective: '已保存当前世界，可从标题页继续' }
   }
   return next
 }
@@ -442,6 +644,14 @@ function interactCharacter(state: DemoState, id: string): DemoState {
 
 function interactBuilding(state: DemoState, b: BuildingState): DemoState {
   if (state.mode === 'district') {
+    if (b.kind === 'bunker') {
+      if (state.phase === 'preparation') return startPreparationEvent(state)
+      if (state.phase === 'shelter' && !state.flags.shelterSettled) return startShelterEvent(state)
+      if (state.phase === 'return' && state.flags.returnPending) return startReturnEvent(state)
+      if (state.phase === 'upgrade') return startUpgradeEvent(state)
+      if (state.phase === 'raid' && !state.flags.raidDone) return startRaidEvent(state)
+      if (state.phase === 'act2' && !state.flags.act2ChoiceMade) return startAct2Event(state)
+    }
     if (b.kind === 'cafe') { const next = { ...state, flags: { ...state.flags, signal: true }, objective: '前往医院或地堡处理伊芙的求救信号' }; return log(next, '咖啡厅无线电捕捉到旧水站队的断续求救信号。', 'success') }
     if (b.kind === 'hospital') { if (state.flags.signal && !state.flags.eveContact) return startEveEvent(state); const next = { ...state, flags: { ...state.flags, linFound: true }, characters: state.characters.map(c => c.id === 'lin_zhixia' ? { ...c, joined: true, active: true } : c) }; return log(next, '你在急诊入口找到林知夏，她开始清点药品。', 'success') }
     if (b.kind === 'factory') {
@@ -513,9 +723,12 @@ function updateEnemyAI(state: DemoState, minutes: number): DemoState {
   return next
 }
 
-export function togglePause(state: DemoState): DemoState { return { ...state, paused: !state.paused } }
+export function togglePause(state: DemoState): DemoState { return { ...state, paused: !state.paused, pausedBy: state.paused ? null : 'manual' } }
+export function setPausedBy(state: DemoState, reason: Exclude<PauseReason, null>): DemoState { return { ...state, paused: true, pausedBy: reason } }
+export function resumeFromPause(state: DemoState, reason?: Exclude<PauseReason, null>): DemoState {
+  if (reason && state.pausedBy !== reason) return state
+  return { ...state, paused: false, pausedBy: null }
+}
 export function resetDemo(): DemoState { return JSON.parse(JSON.stringify(initialDemoState)) as DemoState }
-export function saveDemo(state: DemoState): void { localStorage.setItem('last-light-demo-save', JSON.stringify(state)) }
-export function loadDemo(): DemoState | null { const raw = localStorage.getItem('last-light-demo-save'); return raw ? JSON.parse(raw) as DemoState : null }
 export function formatGameTime(clock: DemoState['clock']): string { const h = Math.floor(clock.minuteOfDay / 60).toString().padStart(2, '0'); const m = Math.floor(clock.minuteOfDay % 60).toString().padStart(2, '0'); return `第 ${clock.day} 天 · ${h}:${m}` }
 export function resourceLabel(id: ResourceId): string { return ({ food: '食物', water: '净水', fuel: '燃料', power: '电力', medicine: '药品', materials: '建材', ammunition: '弹药' })[id] }

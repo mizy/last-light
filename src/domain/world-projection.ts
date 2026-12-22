@@ -1,6 +1,6 @@
-import type { DemoState } from './demo'
+import type { DemoState } from './game-state'
 import type { Vec2 } from './types'
-import { getNearbyInteractions } from './demo'
+import { getNearbyInteractions } from './game-state'
 import { districtMap } from './district-map'
 
 export type WorldPoint = readonly [number, number, number]

@@ -1,5 +1,5 @@
 export * from './types'
-export * from './demo'
+export * from './game-state'
 export * from './district-collision'
 export * from './district-map'
 export * from './world-projection'

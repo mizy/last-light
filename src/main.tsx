@@ -1,9 +1,9 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import { ThreeDemoScene } from './ui/ThreeDemoScene'
+import { GameScene } from './ui/GameScene'
 import './styles.css'
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><ThreeDemoScene /></React.StrictMode>)
+createRoot(document.getElementById('root')!).render(<React.StrictMode><GameScene /></React.StrictMode>)
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
