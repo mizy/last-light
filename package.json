@@ -9,6 +9,7 @@
     "test": "bun tools/test-domain.ts",
     "content:check": "bun tools/check-content.ts",
     "assets:check": "bun tools/check-assets.ts",
+    "rigging:check": "bun tools/check-rigging.ts",
     "check": "pnpm content:check && pnpm assets:check && pnpm test"
   },
   "dependencies": {
