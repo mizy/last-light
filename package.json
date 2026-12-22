@@ -10,6 +10,7 @@
     "content:check": "bun tools/check-content.ts",
     "assets:check": "bun tools/check-assets.ts",
     "rigging:check": "bun tools/check-rigging.ts",
+    "p0:check": "bun tools/test-p0-loop.ts",
     "check": "pnpm content:check && pnpm assets:check && pnpm test"
   },
   "dependencies": {
