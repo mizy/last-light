@@ -240,3 +240,32 @@ Apple M2 Pro，32 GiB，macOS arm64，Chrome 159.0.8154.113 无头模式，ANGLE
 - `index-check.log`、`gallery.png` 为报告本地打开复核。452 个链接目标存在，主图均可解码，三种视口无横向溢出。`baseline.txt`、`version.txt` 记录分支、提交和缓存。保留 `631d77c`，用户未提交的 `tsconfig.tsbuildinfo` SHA-256 仍为 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。只在本地 main 提交。记录 `stale_daemon`，未重启、推送或发布。
 
 **本节点结果**　1.0.0 本地候选已实现。桌面与模拟触控、四景对照、存档迁移、离线复读、独立标签冻结和本机性能报告已完成。真机触控、真机 30 fps、手机切应用、实际扬声器听感和首次自然游玩 30–60 分钟未测。后续整章独立审查、E2E、UI 与交付验收仍待执行。上述记录仅为 M6 实现自测。
+
+## 首轮审查修复 · 2026-12-24
+
+基线 `9ebf2c7`，本地 main 修复 `c6e301f`。应用与内容维持 1.0.0，存档格式仍为 v6，未增加持久化字段。本节为修复节点自测，等待独立复审。下列证据相对于 [复测目录](file:///Users/miaozhuang/Last-Light-1.0-evidence/fix-9ebf2c7.AH9diB/index.html)。
+
+| 审查项 | 修复和正反例结果 | 证据 |
+|---|---|---|
+| M1–M2 事件与恢复 | 通过。`validShelterEvent` 从日期、阶段、地点与资源重建选项并校验顺序和禁用状态。读档与 `chooseEvent` 共用规则。基线把无关的 `upgrade.medical` 当作灾前安排或当夜回应，修复后拒读，提交无副作用。坏主档回到上一备份，坏当夜中断回到主档。正常安排、晚间休息、封门仍可完成。 | `strict-before.log`、`strict-after.log`、`final-check.log`、`chapter2/report.json` |
+| M4 营地交涉 | 通过。`nodeEvent` 要求塞拉跟随、能行动且距营地小于 82 地图单位。撤退、守点、越界、失能、倒地或旧菜单均不增加敌意。Chrome 中命令撤退后出面禁用，重新跟随后等待她实际到场，交涉并继续原主线。 | `chapter2/sela-away.png`、`chapter2/sela-present.png`、`final-check.log` |
+| M5 归档与重开 | 通过。`archiveEnding` 按结局和种子幂等，支持续读、暂停重试及重开前补写。专用槽配额失败时拦截覆盖，轮换失败不留下重复往期副本。开放路线保留自动档，刷新后读档补写。封闭路线解除故障后在暂停菜单重试。另测仅剩中断、旧档重读与连续重试。 | `open/accept-protected.png`、`open/accept-recovered.png`、`closed/refuse-quota.png`、`closed/refuse-recovered.png`、`open/archiveOpen.json`、`closed/archiveClosed.json` |
+| M6 标题冷启 | 通过。首包中设置 `EntryBoundary`，场景边界仍独立。拦截 GameScene 或 Stage 后均能重新载入。390×844 模拟触屏同样拦截标题分包，旧版空白且有 1 次未捕获异常，修复版 0 次，轻触重载后可开始新游戏。 | `cold-9ebf2c7.json`、`cold-c6e301f.json`、`cold-tap.png`、`recovery/title-fallback.png`、`recovery/asset-fallback.png`、`recovery/injection.json` |
+| M6 供电、音效与投影 | 通过。`backupPower` 表示有电，`generatorRunning` 驱动机组动画与声音。通过游戏内休息耗尽燃料，蓄电剩余 118.21，照明保留。53 与 107 Hz 两路增益从 0.1052、0.0376 归零，强刷后仍归零。`WorldSnapshot` 嵌套类型只读，战斗与敌人仅复制呈现所需字段。验证坐标和数组不共享，类型检查拒绝写入及访问未投影字段。 | `motor/accept-ward.png`、`motor/accept-battery.png`、`motor/outcomes.json`、`final-static.log`、`strict-after.log` |
+
+### 验证过程与修正
+
+- `pnpm check` 通过 145 个内容 ID、10 项资产、M1–M6 领域正反例及 P0。非增量类型检查、6 份改动的 TS 测试严格检查、浏览器脚本和 Service Worker 语法均通过。模块导入只经声明入口。见 `final-check.log`、`final-static.log`、`modules.log`。
+- 两次 `pnpm build` 使用仓库外的 `dist`、`rc2` 与独立 Vite 缓存。两次构建间仅缩短入口故障提示，测试脚本改为按实际拦截核对。前三项与机组实走使用首构建，标题故障和禁网双周目使用最终构建。`build.log`、`build2.log`、`package-final.json` 保留产物清单，Three.js 687.43 kB 体积警告仍在。
+- `first-check.log` 复现旧领域样例仅移主角导致同行者缺席，改用模拟步等待队友到场。`check3.log` 暴露当夜反例误用安全槽，改测独立中断。初次临时对照脚本未确认写成功，灾难夜结果作废，改用 `strict-repro.sh` 断言来源事件并通过 `baseline.ts` 从 Git 只读加载旧代码重测。`check4.log` 的蓄电样例改至灾后第一天，覆盖运行、仅蓄电与无电三态。
+- `chapter.log` 的按钮匹配同时命中交涉说明，按名称开头定位后 `chapter2` 通过。`polish.log` 预设两次失败请求，`perf/expected-faults.json` 确认 Chrome 对同一标题分包请求两次。`recovery` 逐条核对两次标题和一次场景拦截，无额外请求失败或未捕获异常。故障注入与旧版对照单独统计。
+
+### 主线与留存
+
+- `open` 与 `closed` 独立实走。接纳伊芙、医疗投入、修车后房车物流、守门、开放聚落。拒绝伊芙、徒步通信、败退丢失 9.1 负重、恢复后修复中继、断电隐蔽、封闭地堡。均完成四人回访、手动档保留、重开和通关档复读。
+- `offline/report.json` 复验同源双周目。仅在标题联网缓存，关页禁网冷启动，两局均叠加专用槽配额失败与自动档恢复。禁网后 292 次响应全部由 Service Worker 提供，第二次重开后第一份通关报告一致。双档见 `offline/refuse-pair.png` 和 `offline/outcomes.json`。
+- `replay.log` 在隔离内存中读取、另存中断、复读并校验原文。历史 201 份和本轮 34 份，共 235 份，其中 v4 为 70 份，v5 为 17 份，旧内容 v6 为 56 份，1.0.0 v6 为 92 份。v1–v6 样例迁移结果见 `migrated-v1.json` 至 `migrated-v6.json`。
+- Chrome 159 在 Apple M2 Pro 上完成六组实走，`browser-totals.json` 统计 188 张截图、776 次常规响应，常规失败与控制台错误均为 0。原主线和禁网测试各出现一条 Three.js Context Lost 信息，未持续出现，后续操作成功。六个测试端口已释放。`recovery/performance.json` 中 1440×900、模拟触屏 390×844、模拟横屏 844×390 的短程移动均值分别为 60.04、60.00、60.03 fps。`index-check.log` 记录 307 个链接目标与 16 张主图验证通过，三种视口均无横向溢出。
+- 保留 `631d77c` 和未提交的 `tsconfig.tsbuildinfo`，SHA-256 仍为 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。见 `baseline.txt`、`version.txt`。只提交本地 main，记录 `stale_daemon`，未重启、推送或发布。
+
+**待独立复审**　五项拒绝原因已修复并自行复验。真机触控与帧率、实际扬声器听感、首次自然游玩时长仍未实测。本轮未复测上轮 28 倍 CPU 限速下的 24.8 fps，保留低于目标的记录。整章验收仍待后续节点完成。
