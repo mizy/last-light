@@ -64,3 +64,9 @@
 - 实际验证命令：`pnpm check`、`pnpm exec tsc --noEmit --pretty false`、`pnpm build`、`node --check public/sw.js`、`git diff --check`。结果均通过；领域烟测覆盖资源不足升级、整理仓库、提前进入检查站反例、死亡恢复、内容 ID 反例和存储阻断异常。
 - 隔离临时 Chrome 配置以 390×844 打开生产构建并点击“开始新游戏”：标题页与游戏 HUD 正常，首屏角色 GLB 只请求 `protagonist-v1.glb`（4,156 bytes），没有自动拉取 29-33MB 的 `*-v2.glb` 或 NPC GLB，控制台错误数为 0。
 - 剩余风险：真实移动设备帧率与加载网络面板证据仍需在后续浏览器验收节点取得；`GameScene` 3D chunk 约 983KB 尚未继续拆分。
+
+## 第一章 M1
+
+从 631d77c 冻结本地生成的旧存档，开始时钟、生命周期、街区与画面基线。逐项实测和遗留统一见 docs/last-light-1.0-progress.md。
+
+M1 实现了准备日程与明确休息、三手动槽和安全点、中断与旧档保护、生产离线缓存、车库与取药救援闭环。领域、原主线与生产 Chrome 结果及失败复测详见上述进度文件。全章范围仍分期推进。
