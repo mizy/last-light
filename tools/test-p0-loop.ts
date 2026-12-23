@@ -15,6 +15,7 @@ function reachShelter(state: GameState): GameState {
     const choice = next.currentEvent?.choices.find(item => !item.disabled)
     assert(choice, `preparation day ${next.prepDay} must expose an enabled choice`)
     next = chooseEvent(next, next.prepDay === -2 ? 'prep2.defer_vehicle' : choice.id)
+    next = chooseEvent(interact(next, 'district.bunker'), 'prep.rest')
     if (next.currentEvent?.id === 'disaster.day0') next = chooseEvent(next, 'disaster.enter_shelter')
   }
   return next

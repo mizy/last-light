@@ -24,6 +24,8 @@ export const districtMap = {
     { id: 'avenue.east', points: [{ x: 1430, y: 135 }, { x: 1430, y: 820 }], width: 52, tone: 'arterial' },
     { id: 'street.central', points: [{ x: 185, y: 475 }, { x: 480, y: 475 }, { x: 835, y: 475 }, { x: 1430, y: 475 }], width: 38, tone: 'residential' },
     { id: 'street.courtyard', points: [{ x: 835, y: 135 }, { x: 835, y: 820 }], width: 34, tone: 'residential' },
+    { id: 'service.ramp', points: [{ x: 650, y: 400 }, { x: 650, y: 715 }], width: 84, tone: 'service' },
+    { id: 'street.home', points: [{ x: 650, y: 715 }, { x: 910, y: 715 }], width: 50, tone: 'residential' },
     { id: 'service.bunker', points: [{ x: 675, y: 820 }, { x: 835, y: 650 }], width: 28, tone: 'service' },
     { id: 'service.clinic', points: [{ x: 1100, y: 475 }, { x: 1225, y: 270 }], width: 24, tone: 'service' },
   ] as DistrictRoad[],

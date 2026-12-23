@@ -1,10 +1,9 @@
 import type { GameMode, Vec2 } from './types'
-import { districtMap } from './district-map'
 
 type CollisionState = {
   mode: GameMode
   player: { position: Vec2 }
-  buildings: ReadonlyArray<{ id: string; kind: string; position: Vec2 }>
+  buildings: ReadonlyArray<{ id: string; kind: string; position: Vec2; repaired?: boolean }>
 }
 
 export type CollisionBox = { id: string; x: number; y: number; width: number; height: number }
@@ -21,7 +20,14 @@ export function getMapBounds(mode: GameMode) {
 }
 
 export function getBuildingCollisionBoxes(state: CollisionState): CollisionBox[] {
-  return state.buildings.map(building => {
+  return state.buildings.flatMap(building => {
+    const { x, y } = building.position
+    if (building.kind === 'garage' || building.kind === 'pharmacy') {
+      const shop = building.kind === 'pharmacy'
+      const walls = [-60, 52].map(dx => ({ id: building.id, x: x + dx, y: y - 46, width: 8, height: 92 }))
+      if (shop || !building.repaired) walls.push({ id: building.id, x: x - 52, y: y + (shop ? -46 : 12), width: 104, height: 8 })
+      return walls
+    }
     const size = buildingSize[building.kind] ?? { width: 86, height: 68 }
     return { id: building.id, x: building.position.x - size.width / 2, y: building.position.y - size.height / 2, ...size }
   })

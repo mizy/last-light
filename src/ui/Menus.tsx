@@ -1,0 +1,15 @@
+import type { GameSettings } from '../settings'
+import type { GameState, ChoiceId } from '../domain'
+export function SettingsPanel({ settings, onChange, onClose }: { settings: GameSettings; onChange: (settings: GameSettings) => void; onClose: () => void }) {
+  return <div className="settings-backdrop"><section className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title"><h2 id="settings-title">设置</h2><label><input type="checkbox" checked={settings.reducedMotion} onChange={event => onChange({ ...settings, reducedMotion: event.target.checked })} /> 减少动效</label><label><input type="checkbox" checked={settings.highContrast} onChange={event => onChange({ ...settings, highContrast: event.target.checked })} /> 高对比度界面</label><label><input type="checkbox" checked={settings.showWorldLabels} onChange={event => onChange({ ...settings, showWorldLabels: event.target.checked })} /> 显示场景标签</label><button className="settings-close" onClick={onClose}>关闭</button></section></div>
+}
+
+export function EventPanel({ state, onChoose }: { state: GameState; onChoose: (choiceId: ChoiceId) => void }) {
+  const event = state.currentEvent
+  if (!event) return null
+  return <div className="event-backdrop"><section className="event-panel" role="dialog" aria-modal="true" aria-labelledby="event-title"><span className="hud-kicker">事件 · {event.speaker ?? '城区记录'}</span><h2 id="event-title">{event.title}</h2><p>{event.body}</p><div className="event-choices">{event.choices.map(choice => <button key={choice.id} disabled={choice.disabled} onClick={() => onChoose(choice.id)}><strong>{choice.label}</strong><small>{choice.detail}</small></button>)}</div></section></div>
+}
+
+export function DefeatPanel({ onLoad, onRetreat }: { onLoad: () => void; onRetreat: () => void }) {
+  return <div className="event-backdrop"><section className="event-panel" role="dialog" aria-modal="true" aria-labelledby="defeat-title"><span className="hud-kicker">远征失败</span><h2 id="defeat-title">主角失去行动能力</h2><p>你可以读取最近存档继续，或者结束本次远征，让队伍撤回地堡安全点。</p><div className="event-choices"><button onClick={onLoad}><strong>读取存档</strong><small>读取主存档或有效备份</small></button><button onClick={onRetreat}><strong>结束远征</strong><small>撤回地堡；本次远征携带物资丢失</small></button></div></section></div>
+}

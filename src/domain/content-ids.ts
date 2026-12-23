@@ -1,7 +1,8 @@
-export const CONTENT_VERSION = '0.1.0'
+export const SAVE_SCHEMA_VERSION = 2
+export const CONTENT_VERSION = '0.2.0'
 
 export const SCENE_IDS = [
-  'prep.day7', 'prep.day6', 'prep.day5', 'prep.day4', 'prep.day3', 'prep.day2', 'prep.day1',
+  'prep.evening', 'prep.day7', 'prep.day6', 'prep.day5', 'prep.day4', 'prep.day3', 'prep.day2', 'prep.day1',
   'disaster.day0', 'shelter.day1', 'eve.contact', 'expedition.prepare', 'region.logistics',
   'return.settlement', 'bunker.upgrade', 'raid.small', 'act2.hook', 'slice.summary',
 ] as const
@@ -17,7 +18,7 @@ export const PREPARATION_CHOICE_IDS = [
 ] as const
 
 export const EVENT_CHOICE_IDS = [
-  ...PREPARATION_CHOICE_IDS,
+  ...PREPARATION_CHOICE_IDS, 'prep.rest', 'prep.explore',
   'disaster.enter_shelter',
   'shelter1.repair_power', 'shelter1.check_radio', 'shelter1.organize_supplies',
   'eve.accept', 'eve.limited_aid', 'eve.outside_shelter', 'eve.refuse',

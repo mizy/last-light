@@ -5,7 +5,7 @@ stay low-poly so the slice remains runnable if the remote export is unavailable.
 """
 from __future__ import annotations
 
-import json, math, struct
+import json, math, struct, sys
 from pathlib import Path
 
 OUT = Path(__file__).parents[1] / "public/assets/generated/characters/glb"
@@ -13,6 +13,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def build(name: str, skin: tuple[float, float, float], coat: tuple[float, float, float], accent: tuple[float, float, float]):
+    if len(sys.argv) > 1 and name not in sys.argv[1:]:
+        return
     positions: list[float] = []
     normals: list[float] = []
     indices: list[int] = []
@@ -51,6 +53,13 @@ def build(name: str, skin: tuple[float, float, float], coat: tuple[float, float,
     box(0, 1.32, .24, .14, .32, .05, 2)
 
     # glTF buffers
+    if name == 'protagonist-v1':
+        # Padded sleeves, scarf and wool cap, readable from the fixed street camera.
+        for x in (-.43, .43):
+            box(x, 1.02, 0, .18, .66, .33, 1)
+        box(0, 1.41, 0, .8, .16, .46, 2)
+        cyl(0, 1.86, 0, .27, .13, 2, 12)
+        cyl(0, 1.96, 0, .21, .10, 1, 12)
     pos_bytes = struct.pack('<' + 'f'*len(positions), *positions)
     norm_bytes = struct.pack('<' + 'f'*len(normals), *normals)
     idx_bytes = struct.pack('<' + 'I'*len(indices), *indices)
@@ -74,6 +83,16 @@ def build(name: str, skin: tuple[float, float, float], coat: tuple[float, float,
                     {"pbrMetallicRoughness":{"baseColorFactor":[*accent,1],"roughnessFactor":.8}}],
       "buffers":[{"byteLength":len(blob)}],"bufferViews":views,
       "accessors":[accessor(0,len(positions)//3,"VEC3",5126),accessor(1,len(normals)//3,"VEC3",5126),accessor(2,len(indices),"SCALAR",5125)]}
+    if name == 'protagonist-v1':
+        palette = (skin, coat, accent)
+        colors = bytes(round(value * 255) for m in mats for value in (*palette[m], 1))
+        gltf['meshes'][0]['primitives'][0]['attributes']['COLOR_0'] = 3
+        gltf['materials'] = [{'pbrMetallicRoughness': {'metallicFactor': 0, 'roughnessFactor': .9}}]
+        views.append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': len(colors)})
+        blob += colors
+        gltf['buffers'][0]['byteLength'] = len(blob)
+        gltf['accessors'][0].update(min=[min(positions[i::3]) for i in range(3)], max=[max(positions[i::3]) for i in range(3)])
+        gltf['accessors'].append({**accessor(3, len(mats), 'VEC4', 5121), 'normalized': True})
     raw = json.dumps(gltf,separators=(',',':')).encode(); raw += b' ' * ((4-len(raw)%4)%4)
     glb = struct.pack('<4sII',b'glTF',2,12+8+len(raw)+8+len(blob))
     glb += struct.pack('<II',len(raw),0x4e4f534a)+raw
@@ -83,4 +102,4 @@ def build(name: str, skin: tuple[float, float, float], coat: tuple[float, float,
 build('wounded-survivor-male-fallback',(0.64,.42,.32),(.28,.34,.36),(.62,.42,.20))
 build('wounded-survivor-female-fallback',(.70,.48,.38),(.34,.16,.20),(.78,.70,.52))
 build('sera-v1',(0.72,.50,.42),(.10,.22,.25),(.92,.72,.30))
-build('protagonist-v1',(0.68,.46,.36),(.16,.18,.22),(.48,.64,.82))
+build('protagonist-v1',(0.68,.46,.36),(.11,.22,.27),(.94,.38,.065))

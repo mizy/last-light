@@ -21,11 +21,11 @@ pnpm dev
 
 - `src/domain` 拥有游戏规则、状态和纯函数，不依赖 `content`、`storage`、React、mz-3d-viewer 或渲染实现。
 - `src/domain/index.ts` 是领域公开入口。`src/ui` 通过它调用状态动作、地图数据、碰撞边界和世界投影，避免依赖领域内部文件。
-- `src/domain/game-state.ts` 的输入是 `GameState` 与原子动作参数，输出是新的 `GameState`。`GameState` 保存 `schemaVersion`、`contentVersion`、`worldSeed` 和完整世界状态。`movePlayer`、`interact`、`stepSimulation`、`togglePause` 和 `chooseEvent` 都是纯状态变换，副作用由调用方管理。
+- 领域动作的输入是 `GameState` 与原子动作参数，输出是新的 `GameState`。`GameState` 保存 `schemaVersion`、`contentVersion`、`worldSeed` 和完整世界状态。`movePlayer`、`interact`、`stepSimulation`、`togglePause` 和 `chooseEvent` 都是纯状态变换，副作用由调用方管理。
 - `src/domain/district-collision.ts` 提供 `getMapBounds(mode)` 和 `resolvePlayerPosition`。边界协议随 `district` 或 `logistics` 模式变化，建筑碰撞只作用于 `district` 模式，移动失败时保留上一位置。
-- `src/domain/district-map.ts` 输出固定郊区的道路、地块与环境物件数据。渲染器只读取这些数据，不写回地图状态。
+- 地图定义道路、地块与环境物件。`WorldSnapshot` 额外投影卷门、药柜和地堡灯的状态。渲染器只读。
 - `src/domain/world-projection.ts` 接收 `GameState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。`district` 模式投影 active 城区角色，`logistics` 模式只投影远征队 `party` 成员。它只负责像素坐标到世界坐标的投影，不改变领域状态。
-- `src/content/index.ts` 是内容 ID 的公开入口，再导出 `src/domain/content-ids.ts` 的协议常量与类型。`pnpm content:check` 会校验文档清单、内容登记和领域/UI 运行时 ID，当前覆盖 97 个流程 ID。
+- `src/content/index.ts` 是内容 ID 的公开入口，再导出 `src/domain/content-ids.ts` 的协议常量与类型。`pnpm content:check` 会校验文档清单、内容登记和领域/UI 运行时 ID，M1 覆盖 100 个流程 ID。
 - `src/storage/index.ts` 是版本化存档的公开入口，负责 envelope、主存档、备份恢复、完整字段形状校验和损坏结果；拒绝高于当前 schema 的未知版本。`src/settings/index.ts` 负责可访问性设置的读取和保存，保存失败由 UI 提示降级。
 - `src/assets/index.ts` 是角色资产的公开入口，`src/assets/manifest.ts` 负责运行时 assetId、URL 和降级状态，`pnpm assets:check` 通过公开入口核对它与公开 manifest。
 - `WorldSnapshot.mode` 区分城区和物流区投影，物流区使用独立地图尺寸和道路数据，渲染器不复用城区地块。
@@ -33,6 +33,26 @@ pnpm dev
 - `src/ui/GameScene.tsx` 是唯一运行时场景入口，负责基于 Canvas/WebGL 的 React Three Fiber 场景渲染。
 - `docs` 记录美术、机制、资产管线和后续验收标准。
 
-## 当前假设
+## 第一章 M1
 
-第一阶段采用mz-3d-viewer 驱动的 Web 3D 作为验证视觉。场景物件使用程序化低模，避免引入来源不明的外部模型。字体使用远程 Google Fonts，离线发行前需要把字体转成本地资源。
+从标题确认新游戏，E 查看地堡维修记录。向西走到车库坡道，向北升卷门、穿过车库，在商街药店取药。原路返回包扎值守员，向南出车库，再往东回家。按 M 查看已知地点，Esc 暂停、存读档或返回标题。触屏按住方向，点 E 或场景动作。地堡可继续探索或明确休息。按天开放的安排只能领一次。
+
+### 运行时约定
+
+- UI 经 `src/domain/index.ts` 调用 `stepSimulation(state, elapsedMs)`、`interact(state, targetId)`、`chooseEvent(state, choiceId)`。纯函数返回新状态，暂停、过期选择或不可用操作保留状态或给出日志。绝对分钟派生日期。实时、行动和等待共用结算，遇灾难事件停下。地图、HUD 和存档分别读取 `explored`、`getNearbyInteractions` 和 `getLocation`。`buildings` 随当前区域切换，离开时与 `inactiveBuildings` 交换。低温、伤势与携带物随队保存。
+- UI 经 `src/storage/index.ts` 调用 `saveGame(state, Date.now(), 'slot1', confirmed)`，按返回的 `ok` 和 `message` 显示结果。`readSlot('slot1')` 精确读取，`loadGame()` 读自动或上一备份，`continueGame()` 优先较新的中断。成功返回来源、时间、迁移标志和状态，失败返回原因，不改写。写入只使用同源 localStorage。旧版按地图 ID 补齐，旧坐标被墙占用时移到地堡门前。v2 校验两区、时钟和角色，迁移失败和未知版本受写保护。`tools/fixtures/save-v1.json` 来自 631d77c 的新游戏。
+- 自动档只在安全变更后轮换上一有效备份。过区同步完成，先写独立中断，再写结算后的安全点。战斗、失能、隐藏、刷新与返回标题用 `interrupt`，不会轮换主档。中断恢复暂停，继续后不补算离线时间。手动槽仅在确认后覆盖，开放、封闭、观望各保留最近一次总结。新游戏重新生成世界种子。UI 卸载时释放输入、页面事件和动画帧。
+- `src/assets/index.ts` 仍以清单根路径登记资产，模型加载器在运行时拼接 Vite base。生产包使用系统字体，构建生成 `precache.js`。首次联网完成安装后，Service Worker 从本应用作用域缓存加载页面、JS、CSS、图标和主角低模。开发服不注册该 Worker。
+
+### 本地验证
+
+`pnpm check` 包含领域反例与原主线回归。`pnpm build` 关闭 TypeScript 增量写入。可用 `LAST_LIGHT_OUTPUT`、`LAST_LIGHT_CACHE` 指定独立构建与 Vite 缓存目录。浏览器用例需要已安装的 Chrome 及 Node 可解析的 Playwright（全局安装时通过 `NODE_PATH` 指定模块根目录）。
+
+```sh
+export LAST_LIGHT_OUTPUT="$HOME/Last-Light-1.0-evidence/local/dist"
+export LAST_LIGHT_CACHE="$HOME/Last-Light-1.0-evidence/local/cache"
+pnpm check && pnpm build
+M1_REPORT="$HOME/Last-Light-1.0-evidence/local/browser" node tools/test-m1-browser.mjs
+```
+
+测试脚本仅在回环地址上提供本次产物，使用独立 Chrome 上下文。按需设 `M1_ROUTE=street` 或 `M1_ROUTE=original` 只跑其中一条路线。实测、限制和后续范围见 [第一章进度](docs/last-light-1.0-progress.md)。

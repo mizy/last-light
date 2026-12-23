@@ -7,3 +7,10 @@
 | `ambientcg.rocks001` | 现有岩石纹理资源记录 | 仓库已有 `public/assets/source-free/ambientcg` | 见 `public/assets/source-free/ambientcg/LICENSES.md` | 本阶段未接入默认场景 | 程序化地形几何 |
 
 本阶段不下载外部素材。场景使用可追溯的程序化低模，因此没有新增二进制文件、第三方模型或网络资产请求。
+
+## 第一章 M1
+
+商街、车库、药店、地堡灯和伤员为项目自制 Three.js 几何体与材质，见 src/ui。沿用角色占位与 docs/art-direction.md。无新增第三方素材、生成模型、提示词、离线加工或音频。混元候选件继续不入库。
+
+- `char.protagonist.v1` 延用项目自有低模。运行 `python3 tools/build_character_placeholders.py protagonist-v1` 只重建主角，增加袖口、帽子、琥珀围巾、顶点颜色和位置边界，更新原清单 SHA-256。无骨骼。其他候选角色不随场景加载。
+- `src/ui/GameScene.tsx` 中的标题夜景为项目自制 SVG。`src/ui/World.tsx` 街区按 0.022 比例投影，固定 42° 视场，镜头在玩家上方 11、向南偏 9，注视高度 0.35。接触阴影、路灯、打开的卷门、空药柜和第二盏地堡灯均在游戏内观察。

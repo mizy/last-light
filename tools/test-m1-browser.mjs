@@ -1,0 +1,332 @@
+// Run against a production build with system Chrome and a locally installed Playwright.
+import { createServer } from 'node:http'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'node:path'
+import { strict as assert } from 'node:assert'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const dist = resolve(process.env.LAST_LIGHT_OUTPUT || 'dist')
+const evidence = process.env.M1_REPORT
+assert(evidence, 'Set M1_REPORT to a directory outside the repository')
+await mkdir(evidence, { recursive:true })
+const report = { steps: [], errors: [], responses: [], console: [] }
+const record = (text) => { report.steps.push(text); console.log(text) }
+const json = (file, data) => writeFile(join(evidence, file), JSON.stringify(data, null, 2))
+const types = { html:'text/html', js:'text/javascript', css:'text/css', svg:'image/svg+xml', glb:'model/gltf-binary', webmanifest:'application/manifest+json' }
+const server = createServer(async (req, res) => {
+  try {
+    const path = new URL(req.url, 'http://localhost').pathname
+    assert(path.startsWith('/last-light/'))
+    const file = path.slice('/last-light/'.length) || 'index.html'
+    const body = await readFile(join(dist, file))
+    res.writeHead(200, {'Content-Type':types[file.split('.').at(-1)] || 'application/octet-stream'})
+    res.end(body)
+  } catch { res.writeHead(404); res.end() }
+})
+await new Promise(done => server.listen(0, '127.0.0.1', done))
+const url = `http://127.0.0.1:${server.address().port}/last-light/`
+report.url = url
+let browser, page
+const click = text => page.getByRole('button', { name:text, exact:typeof text === 'string' }).click()
+const shot = name => page.screenshot({ path:join(evidence, name + '.png') })
+const read = key => page.evaluate(k => JSON.parse(localStorage.getItem(k)), 'last-light-' + key)
+const see = text => page.getByText(text, {exact:true}).first().waitFor({state:'visible'})
+const act = async text => {
+  await page.locator('.action button').filter({hasText:text}).waitFor()
+  await page.keyboard.press('e')
+  record(text)
+}
+async function open(ctx) {
+  page = await ctx.newPage()
+  page.setDefaultTimeout(6500)
+  page.on('console', msg => {
+    if (msg.type() === 'error') report.errors.push(msg.text())
+    report.console.push(msg.text())
+  })
+  page.on('pageerror', error => report.errors.push(String(error)))
+  page.on('requestfailed', req => report.errors.push(`${req.url()} ${req.failure().errorText}`))
+  page.on('response', res => {
+    report.responses.push([res.url(), res.status(), res.fromServiceWorker()])
+    if (res.status() >= 400) report.errors.push(`${res.url()} ${res.status()}`)
+  })
+  await page.goto(url)
+  await see('开始新游戏')
+}
+async function fresh() {
+  await click('开始新游戏')
+  await click('确认新游戏')
+  await page.locator('canvas').waitFor()
+  await page.waitForTimeout(900)
+}
+async function hold(key, ms) {
+  await page.keyboard.down(key)
+  await page.waitForTimeout(ms)
+  await page.keyboard.up(key)
+}
+async function walkTo(key, text) {
+  await page.keyboard.down(key)
+  try { await page.locator('.action button').filter({ hasText:text }).waitFor() }
+  finally { await page.keyboard.up(key) }
+}
+async function originalRoute() {
+  const ctx = await browser.newContext({ viewport:{width:1440,height:900} })
+  await open(ctx)
+  await fresh()
+  for (const choice of [/查看地堡维修记录/, /修复发电机/, /外出工作/, /调查撤离路线/, /准备药品/, /暂不处理/, /抢救药品/]) {
+    await act('进入 地堡')
+    await click(choice)
+    await act('进入 地堡')
+    await click(/休息至次日|等待至午夜/)
+  }
+  await click(/沿维护通道回家/)
+  await act('进入 地堡')
+  await click(/调查无线电/)
+  await act('进入 地堡')
+  await click(/只提供有限援助/)
+  await page.keyboard.down('Shift')
+  await hold('s',1500)
+  await hold('d',5600)
+  await hold('a',510)
+  await walkTo('w', '进入 环线检查站')
+  await page.keyboard.up('Shift')
+  await act('进入 环线检查站')
+  await click(/徒步出发/)
+  const departure = await read('save')
+  assert.equal(departure.state.mode, 'logistics')
+  await page.reload()
+  await click('继续游玩')
+  if (await page.getByText('中断已暂停').count()) await click('继续游戏')
+  await act('进入 物流区入口')
+  await act('进入 堵塞收费站')
+  await click(/绕行/)
+  const toll = await read('save')
+  await hold('d',4000)
+  await walkTo('w', '进入 物流仓库')
+  await act('进入 物流仓库')
+  await click(/战斗/)
+  await page.waitForTimeout(300)
+  await page.reload()
+  await click('继续游玩')
+  await see('中断已暂停')
+  const snapshot = await read('interrupt')
+  assert.equal(snapshot.state.enemies.length,3)
+  assert.deepEqual(await read('save'),toll)
+  await json('combat.json',snapshot)
+  await shot('combat-resume')
+  await click('读档')
+  await click(/自动安全点/)
+  await hold('d',4000)
+  await walkTo('w','进入 物流仓库')
+  await act('进入 物流仓库')
+  await click(/潜入搜刮/)
+  record('七天安排、灾难、伊芙、徒步出发、跨区刷新、战斗中断未覆盖安全点')
+  // Use last checkpoint only to measure the next walk. All changes come from gameplay inputs.
+  for (const [x,y,name,choice] of [
+    [500,700,'维修车间',/潜入拿走零件/],
+    [900,380,'流寇营地',/让塞拉出面/],
+    [1200,700,'房车停车场',/救援司机/],
+    [1400,180,'撤离点',/现在撤离/],
+  ]) {
+    const p = (await read('save')).state.player.position
+    if (Math.abs(p.x-x)>10) await hold(p.x<x ? 'd' : 'a',Math.abs(p.x-x)*1000/82)
+    await walkTo(p.y<y ? 's' : 'w', '进入 '+name)
+    await act('进入 '+name)
+    await click(choice)
+  }
+  await walkTo('w','进入 地堡')
+  for (const choice of [/清点并入库/,/升级净水站/,/迎战/,/开放聚落/]) {
+    await act('进入 地堡')
+    await click(choice)
+  }
+  await see('首个切片完成')
+  await shot('summary')
+  const archive = await read('archiveOpen')
+  assert(archive.state.flags.completed && archive.state.flags.driverRescued)
+  await click(/重新开始/)
+  await click('确认新游戏')
+  assert.deepEqual(await read('archiveOpen'),archive)
+  assert(!(await read('save')).state.flags.completed)
+  record('原主线物流、回程、升级、袭扰、总结与重开保留通关档')
+  await ctx.close()
+}
+try {
+  browser = await chromium.launch({ channel:'chrome', headless:true, args:['--enable-unsafe-swiftshader'] })
+  report.browser = browser.version()
+  if (process.env.M1_ROUTE !== 'street') await originalRoute()
+  if (process.env.M1_ROUTE !== 'original') {
+  const ctx = await browser.newContext({viewport:{width:1440,height:900}})
+  await open(ctx)
+  await shot('title')
+  await click('设置')
+  await page.getByLabel('减少动效').check()
+  await click('关闭')
+  await fresh()
+  await shot('home')
+  await act('进入 地堡')
+  await click(/查看地堡维修记录/)
+  assert.equal((await read('save')).state.clock.day, -7)
+  await hold('a', 2250)
+  await walkTo('w','升起车库卷门')
+  await shot('gate')
+  await act('升起车库卷门')
+  await walkTo('w','查看伤势')
+  await act('查看伤势')
+  await walkTo('w','取出止血包')
+  await hold('w',400)
+  await shot('pharmacy')
+  await act('取出止血包')
+  await page.keyboard.press('e')
+  const medicine = await read('save')
+  assert.equal(medicine.state.resources.medicine, 10)
+  await walkTo('s','救助值守员')
+  await hold('s',180)
+  await act('救助值守员')
+  await page.keyboard.press('e')
+  await shot('rescued')
+  await hold('s',1720)
+  await walkTo('d','进入 地堡')
+  await page.keyboard.press('m')
+  await shot('map')
+  await click('返回暂停菜单')
+  await see('已暂停')
+  await shot('pause')
+  const auto = await read('save')
+  assert.equal(auto.state.flags.porterHome, true)
+  assert.equal(auto.state.resources.medicine, 9)
+  assert.equal(auto.state.clock.day, -7)
+  await json('home-v2.json',auto)
+  record('同日返家，止血包领取一次，治疗一次')
+  for (const n of [1,2,3]) {
+    await click('保存游戏')
+    await click(new RegExp(`手动槽 ${n}`))
+    await see('已暂停')
+  }
+  const manual = await read('slot2')
+  const first = await read('slot1')
+  assert.deepEqual(manual.state, (await read('slot3')).state)
+  await click('保存游戏')
+  await click(/手动槽 1/)
+  await click('取消')
+  await shot('slots')
+  assert.deepEqual(await read('slot1'), first)
+  await click(/手动槽 1/)
+  await click('确认覆盖')
+  await click('继续游戏')
+  await hold('d',400)
+  await page.keyboard.press('Escape')
+  await click('读档')
+  await click(/手动槽 2/)
+  await see('已暂停')
+  await page.waitForTimeout(350)
+  await page.reload()
+  await click('继续游玩')
+  await see('已暂停')
+  assert.deepEqual((await read('interrupt')).state, manual.state)
+  assert.deepEqual(await read('save'),auto)
+  await shot('restored')
+  record('三槽、覆盖确认、暂停、读档、强制刷新，中断保留完整状态且自动档不变')
+  await click('继续游戏')
+  await act('进入 地堡')
+  await click(/休息至次日/)
+  const nextDay = await read('save')
+  assert.equal(nextDay.state.clock.day,-6)
+  assert.equal(nextDay.state.clock.minuteOfDay,360)
+  assert.equal(nextDay.state.eventLog.filter(e => e.text.includes('06:00 日报')).length,1)
+  await shot('daily')
+  await page.keyboard.press('Escape')
+  await click('返回标题')
+  await click('开始新游戏')
+  await click('取消')
+  await fresh()
+  assert.equal((await read('save')).state.resources.medicine,8)
+  assert.notEqual((await read('save')).state.worldSeed,auto.state.worldSeed)
+  assert.deepEqual(await read('slot2'),manual)
+  await page.keyboard.press('Escape')
+  await click('读档')
+  await click(/手动槽 2/)
+  await see('已暂停')
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  report.cached = await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map(r => r.url))
+  assert(report.cached.some(path => path.endsWith('protagonist-v1.glb')))
+  await page.close()
+  await ctx.setOffline(true)
+  await open(ctx)
+  await click('继续游玩')
+  await see('已暂停')
+  await click('继续游戏')
+  await page.waitForTimeout(1000)
+  await shot('offline')
+  assert.match(await page.locator('.objective').innerText(),/救助完成/)
+  assert.equal(await page.evaluate(() => navigator.onLine), false)
+  assert.deepEqual(await read('slot2'),manual)
+  assert(report.responses.some(([path,code,sw]) => path.endsWith('.glb') && code === 200 && sw))
+  record('06:00 日报、重开隔离、在线缓存后关页禁网重开，离线恢复同一存档')
+  const safeBeforeLeave = await read('save')
+  await page.evaluate(() => {
+    document.addEventListener('visibilitychange', () => console.info('visibilitychange', document.visibilityState))
+    window.addEventListener('pagehide', () => console.info('pagehide', document.visibilityState))
+  })
+  await page.goto(url+'offline.html')
+  const interrupted = await read('interrupt')
+  assert.equal(interrupted.state.pausedBy,'visibility')
+  assert.deepEqual(await read('save'),safeBeforeLeave)
+  await page.goto(url)
+  await click('继续游玩')
+  await see('中断已暂停')
+  await shot('pagehide')
+  record('离线页面离开及返回，暂停和独立中断，自动档保持原样')
+  await ctx.close()
+  for (const [width, height] of [[390,844],[844,390]]) {
+    const touch = await browser.newContext({ viewport:{width,height}, hasTouch:true, isMobile:true })
+    await open(touch)
+    await fresh()
+    await page.getByRole('button',{ name:'互动', exact:true }).tap()
+    await page.getByRole('button',{ name:/查看地堡维修记录/ }).tap()
+    await shot(`touch-${width}`)
+    const cdp = await touch.newCDPSession(page)
+    async function press(label, until) {
+      const box = await page.getByRole('button',{name:label}).boundingBox()
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{ x:box.x+20, y:box.y+20 }]})
+      try {
+        if (typeof until === 'number') await page.waitForTimeout(until)
+        else await page.locator('.action button').filter({hasText:until}).waitFor()
+      } finally { await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}) }
+    }
+    const tap = name => page.getByRole('button',{name,exact:true}).tap()
+    await press('向左移动',2250)
+    await press('向上移动','升起车库卷门')
+    await tap('互动')
+    await press('向上移动','取出止血包')
+    await tap('互动')
+    await press('向下移动','救助值守员')
+    await tap('互动')
+    const position = (await read('save')).state.player.position
+    await press('向下移动',(712-position.y)*1000/82)
+    await press('向右移动','进入 地堡')
+    await tap('暂停')
+    await click('保存游戏')
+    await click(/手动槽 1/)
+    const touchHome = (await read('slot1')).state
+    assert(touchHome.flags.porterHome && touchHome.resources.medicine === 9 && touchHome.clock.day === -7)
+    await tap('继续游戏')
+    await shot(`touch-home-${width}`)
+    record(`${width}×${height} 模拟触屏往返、救人、暂停、写档`)
+    await touch.close()
+  }
+  }
+  assert.deepEqual(report.errors,[])
+  record('M1 browser passed')
+} catch(error) {
+  console.error(error)
+  if (page && !page.isClosed()) {
+    await shot('failure')
+    console.log((await page.locator('body').innerText()).slice(-500))
+  }
+  report.failure = String(error)
+  process.exitCode = 1
+} finally {
+  await json('report.json',report)
+  await browser?.close()
+  server.close()
+  server.unref()
+}

@@ -12,7 +12,7 @@ class CharacterAssetBoundary extends Component<{ fallback: ReactNode; children: 
 }
 
 function LoadedCharacterModel({ id }: { id: CharacterAssetId }) {
-  const gltf = useGLTF(characterAssets[id].url)
+  const gltf = useGLTF(import.meta.env.BASE_URL + characterAssets[id].url.slice(1))
   const scene = useMemo<Object3D>(() => gltf.scene.clone(true), [gltf.scene])
   return <primitive object={scene} dispose={null} scale={1} />
 }

@@ -1,9 +1,9 @@
-# 《雪停之前》首个可玩版本内容 ID 清单 v0.1.0
+# 《雪停之前》首个可玩版本内容 ID 清单 v0.2.0
 
 ## 1. 版本
 
 ```text
-contentVersion: 0.1.0
+contentVersion: 0.2.0
 ```
 
 本清单用于冻结首个可玩版本的内容标识。文案和数值可以调整，已发布 ID 的含义不能改变。
@@ -11,6 +11,7 @@ contentVersion: 0.1.0
 ## 2. 场景 ID
 
 ```text
+prep.evening
 prep.day7
 prep.day6
 prep.day5
@@ -35,6 +36,8 @@ slice.summary
 ### 准备期
 
 ```text
+prep.rest
+prep.explore
 prep7.inspect_bunker
 prep7.investigate_lab
 prep7.visit_cafe

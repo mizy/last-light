@@ -13,11 +13,19 @@ import {
   PAUSE_REASONS,
   RESOURCE_IDS,
   initialGameState,
+  SAVE_SCHEMA_VERSION,
+  getLocation,
+  getBuildingCollisionBoxes,
+  setPausedBy,
   type GameState,
   type ResourceState,
 } from '../domain'
 
-export const SAVE_SCHEMA_VERSION = 1
+export { SAVE_SCHEMA_VERSION }
+export const MANUAL_SLOTS = ['slot1', 'slot2', 'slot3'] as const
+export type SaveSlot = typeof MANUAL_SLOTS[number] | 'primary' | 'interrupt' | 'archiveOpen' | 'archiveClosed' | 'archiveSignal'
+export type ReadSlot = SaveSlot | 'backup'
+export const INTERRUPT_KEY = 'last-light-interrupt'
 export const SAVE_KEY = 'last-light-save'
 export const BACKUP_SAVE_KEY = 'last-light-backup'
 
@@ -31,15 +39,15 @@ export type SaveEnvelope = {
 
 export type SaveResult =
   | { ok: true; savedAt: number; usedBackup: boolean }
-  | { ok: false; code: 'unavailable' | 'quota' | 'serialization'; message: string }
+  | { ok: false; code: 'unavailable' | 'quota' | 'serialization' | 'unsafe' | 'protected' | 'confirm'; message: string }
 
 export type LoadResult =
-  | { ok: true; state: GameState; source: 'primary' | 'backup'; migrated: boolean; savedAt: number }
-  | { ok: false; code: 'unavailable' | 'missing' | 'corrupt'; message: string }
+  | { ok: true; state: GameState; source: ReadSlot; message: string; migrated: boolean; savedAt: number }
+  | { ok: false; code: 'unavailable' | 'missing' | 'corrupt' | 'future' | 'migration'; message: string }
 
 const settlementKeys = ['population', 'capacity', 'morale', 'trust', 'threat', 'security'] as const
 const clockKeys = ['absoluteMinutes', 'day', 'minuteOfDay', 'timeScale'] as const
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -49,7 +57,7 @@ function isOneOf<T extends string | null>(value: unknown, values: readonly T[]):
 const isVec2 = (value: unknown): boolean => isRecord(value) && isFiniteNumber(value.x) && isFiniteNumber(value.y)
 
 function isResourceState(value: unknown): value is ResourceState {
-  return isRecord(value) && RESOURCE_IDS.every(id => isFiniteNumber(value[id]))
+  return isRecord(value) && RESOURCE_IDS.every(id => isFiniteNumber(value[id]) && value[id] >= 0)
 }
 
 function isCharacterState(value: unknown): boolean {
@@ -80,7 +88,7 @@ function isEventChoice(value: unknown): boolean {
 function isActiveEvent(value: unknown): boolean {
   return isRecord(value) && isOneOf(value.id, EVENT_IDS) && isString(value.title) && isString(value.body)
     && (value.speaker === undefined || isString(value.speaker))
-    && Array.isArray(value.choices) && value.choices.every(isEventChoice)
+    && Array.isArray(value.choices) && value.choices.every(isEventChoice) && value.choices.some(c => !c.disabled)
 }
 
 function isLogEntry(value: unknown): boolean {
@@ -138,111 +146,167 @@ function hasStateShape(value: unknown): value is GameState {
   return true
 }
 
-function migrateState(value: unknown): { state: GameState; migrated: boolean } | null {
-  if (!hasStateShape(value)) return null
-  const raw = value as Partial<GameState>
+const slotKey = (slot: ReadSlot) => slot === 'primary' ? SAVE_KEY : slot === 'backup' ? BACKUP_SAVE_KEY :
+  slot === 'interrupt' ? INTERRUPT_KEY : `last-light-${slot}`
+
+function migrateLegacy(raw: GameState): GameState {
+  const base = structuredClone(initialGameState)
+  const district = raw.mode === 'district'
+  const map = district ? base.buildings : base.inactiveBuildings
+  const buildings = map.map(template => {
+    const old = raw.buildings.find(b => b.id.replace(/^settlement\./, 'district.') === template.id)
+    return old ? { ...template, open: old.open, repaired: old.repaired, looted: old.looted } : template
+  })
+  const absoluteMinutes = raw.clock.absoluteMinutes
+  const day = Math.floor(absoluteMinutes / 1440)
+  const minuteOfDay = absoluteMinutes - day * 1440
   const state: GameState = {
-    ...initialGameState,
-    ...raw,
-    schemaVersion: SAVE_SCHEMA_VERSION,
-    contentVersion: CONTENT_VERSION,
-    worldSeed: raw.worldSeed ?? initialGameState.worldSeed,
-    phase: raw.phase ?? (raw.mode === 'logistics' ? 'expedition' : 'shelter'),
-    prepDay: raw.prepDay ?? 0,
-    money: raw.money ?? initialGameState.money,
-    bunkerUpgrades: raw.bunkerUpgrades ?? { ...initialGameState.bunkerUpgrades },
-    pausedBy: raw.pausedBy ?? null,
-    clock: { ...initialGameState.clock, ...raw.clock },
-    player: { ...initialGameState.player, ...raw.player },
-    resources: { ...initialGameState.resources, ...raw.resources },
-    settlement: { ...initialGameState.settlement, ...(raw.settlement ?? {}) },
-    flags: { ...initialGameState.flags, ...(raw.flags ?? {}) },
-    eventLog: raw.eventLog ?? initialGameState.eventLog,
-    characters: raw.characters ?? initialGameState.characters,
-    buildings: raw.buildings ?? initialGameState.buildings,
-    party: raw.party ?? [],
-    enemies: raw.enemies ?? [],
-    currentEvent: raw.currentEvent ?? null,
-    expedition: raw.expedition ?? null,
+    ...base, ...raw, schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION,
+    clock: { ...raw.clock, day, minuteOfDay },
+    phase: raw.phase ?? (district ? 'shelter' : 'expedition'),
+    prepDay: raw.phase === 'preparation' ? day : 0,
+    lastReportAt: (minuteOfDay < 360 ? day - 1 : day) * 1440 + 360,
+    flags: { ...base.flags, ...raw.flags }, reportStart: { ...raw.resources },
+    buildings, inactiveBuildings: district ? base.inactiveBuildings : base.buildings,
+    explored: buildings.filter(b => b.looted || b.kind === 'bunker').map(b => b.id),
+    characters: [...raw.characters, ...base.characters.filter(c => !raw.characters.some(old => old.id === c.id))],
   }
-  return { state, migrated: raw.schemaVersion !== SAVE_SCHEMA_VERSION || raw.contentVersion !== CONTENT_VERSION }
+  // Old saves can be inside the new walls or just inside the old bunker collision margin.
+  const { x, y } = state.player.position
+  if (district && getBuildingCollisionBoxes(state).some(b =>
+    x > b.x - 18 && x < b.x + b.width + 18 && y > b.y - 18 && y < b.y + b.height + 18
+  )) state.player = { ...state.player, position: { ...base.player.position } }
+  return state
 }
 
-function getStorage(): Storage | null {
-  if (typeof window === 'undefined') return null
+function validWorld(s: GameState) {
+  if (!Object.keys(initialGameState).every(key => Object.prototype.hasOwnProperty.call(s, key))) return false
+  if (!isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
+      !Array.isArray(s.inactiveBuildings) || !s.inactiveBuildings.every(isBuildingState)) return false
+  if (!Object.keys(initialGameState.flags).every(key => typeof s.flags[key] === 'boolean')) return false
+  const { absoluteMinutes, day, minuteOfDay, timeScale } = s.clock
+  if (day !== Math.floor(absoluteMinutes / 1440) || minuteOfDay !== absoluteMinutes - day * 1440 ||
+      timeScale <= 0 || timeScale > 60 || s.lastReportAt > absoluteMinutes || !s.worldSeed) return false
+  if (s.phase === 'preparation' && (s.prepDay !== day || day < -7 || day > -1)) return false
+  const away = s.mode === 'logistics'
+  if (away !== !!s.expedition || away !== (s.phase === 'expedition')) return false
+  const district = away ? s.inactiveBuildings : s.buildings
+  const logistics = away ? s.buildings : s.inactiveBuildings
+  if (![district, logistics].every((list, i) => {
+    const map = i ? initialGameState.inactiveBuildings : initialGameState.buildings
+    return list.length === map.length && map.every(b => list.some(item => item.id === b.id && item.kind === b.kind))
+  })) return false
+  if (!initialGameState.characters.every(actor => s.characters.some(c => c.id === actor.id))) return false
+  if (s.flags.porterHome && !s.flags.porterSaved) return false
+  if (s.flags.porterSaved && !district.some(b => b.kind === 'pharmacy' && b.looted)) return false
+  if (s.currentEvent?.id.startsWith('region.')) {
+    const node = s.expedition?.currentNode
+    if (!node || s.currentEvent.id !== (node === 'region.logistics.tollgate' ? 'region.logistics' : node)) return false
+  }
+  if (s.currentEvent?.id.startsWith('prep.') && s.phase !== 'preparation') return false
+  if (s.currentEvent?.id === 'prep.evening' && !s.flags[`prepared${day}`]) return false
+  if (s.currentEvent?.id.startsWith('prep.day') && s.currentEvent.id !== `prep.day${-day}`) return false
+  return true
+}
+
+type Failure = Extract<LoadResult, { ok: false }>
+function failure(code: Failure['code'], message: string): Failure { return { ok: false, code, message } }
+
+function parse(raw: string | null, source: ReadSlot): LoadResult {
+  if (raw === null) return failure('missing', '空槽位')
+  const corrupt = failure('corrupt', source === 'backup' ? '备份损坏' : source === 'interrupt' ? '中断快照损坏' : '存档损坏')
+  let invalid = corrupt
   try {
-    return window.localStorage ?? null
+    const data: unknown = JSON.parse(raw)
+    if (!isRecord(data) || !isFiniteNumber(data.schemaVersion) || !Number.isInteger(data.schemaVersion) || data.schemaVersion < 0) return corrupt
+    const version = data.schemaVersion
+    const state = data.state
+    const legacy = version < SAVE_SCHEMA_VERSION
+    invalid = legacy ? failure('migration', '旧档迁移失败，已保留原档') : corrupt
+    if (version > SAVE_SCHEMA_VERSION || (isRecord(state) && isFiniteNumber(state.schemaVersion) && state.schemaVersion > SAVE_SCHEMA_VERSION))
+      return failure('future', '存档版本更高，已保留原档')
+    const versions = [data.contentVersion, isRecord(state) ? state.contentVersion : undefined]
+    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0'))
+      return failure('future', '未知内容版本，已保留原档')
+    if (!isFiniteNumber(data.savedAt) || !hasStateShape(state) ||
+        versions.some(v => v !== undefined && !isString(v)) ||
+        (state.schemaVersion !== undefined && state.schemaVersion !== version)) return invalid
+    if (version === 1 && (!state.buildings.length || !state.characters.length || !state.phase || !state.flags)) return invalid
+    if (!legacy && (versions.some(v => v !== CONTENT_VERSION) || data.worldSeed !== state.worldSeed)) return corrupt
+    const world = legacy ? migrateLegacy(state) : state
+    if (!validWorld(world)) return invalid
+    const message = [source === 'interrupt' ? '已恢复中断快照' : source === 'backup' ? '已从备份恢复' : '已读取存档',
+      legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', getLocation(world)].filter(Boolean).join(' · ')
+    return { ok: true, source, state: world, savedAt: data.savedAt, migrated: legacy, message }
   } catch {
-    return null
+    return invalid
   }
 }
 
-function parseEnvelope(raw: string | null): { envelope: SaveEnvelope; migrated: boolean } | null {
-  if (!raw) return null
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) return null
-    const schemaVersion = parsed.schemaVersion
-    const savedAt = parsed.savedAt
-    if (!isFiniteNumber(schemaVersion) || !Number.isInteger(schemaVersion) || schemaVersion < 0 || schemaVersion > SAVE_SCHEMA_VERSION || !isFiniteNumber(savedAt)) return null
-    if (parsed.contentVersion !== undefined && !isString(parsed.contentVersion)) return null
-    const migratedState = migrateState(parsed.state)
-    if (!migratedState) return null
-    return { envelope: { schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, worldSeed: migratedState.state.worldSeed, savedAt, state: migratedState.state }, migrated: migratedState.migrated || schemaVersion !== SAVE_SCHEMA_VERSION || parsed.contentVersion !== CONTENT_VERSION }
-  } catch {
-    return null
-  }
-}
-
-export function hasSave(): boolean {
-  try {
-    const storage = getStorage()
-    if (!storage) return false
-    return Boolean(parseEnvelope(storage.getItem(SAVE_KEY)) || parseEnvelope(storage.getItem(BACKUP_SAVE_KEY)))
-  } catch {
-    return false
-  }
-}
-
-export function saveGame(state: GameState, now = Date.now()): SaveResult {
-  try {
-    const storage = getStorage()
-    if (!storage) return { ok: false, code: 'unavailable', message: '当前环境不支持本地存档。' }
-    const envelope: SaveEnvelope = { schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, worldSeed: state.worldSeed, savedAt: now, state: { ...state, schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION } }
-    const serialized = JSON.stringify(envelope)
-    const previousRaw = storage.getItem(SAVE_KEY)
-    const previous = parseEnvelope(previousRaw)
-    if (previousRaw && previous) storage.setItem(BACKUP_SAVE_KEY, previousRaw)
-    storage.setItem(SAVE_KEY, serialized)
-    return { ok: true, savedAt: now, usedBackup: Boolean(previous) }
-  } catch (error) {
-    const name = error instanceof DOMException ? error.name : ''
-    if (name === 'QuotaExceededError') return { ok: false, code: 'quota', message: '存档空间不足，保留了现有存档。' }
-    if (name === 'SecurityError') return { ok: false, code: 'unavailable', message: '当前环境禁止访问本地存储，无法保存存档。' }
-    return { ok: false, code: 'serialization', message: '存档失败，保留了现有存档。' }
-  }
+export function readSlot(slot: ReadSlot): LoadResult {
+  try { return parse(window.localStorage.getItem(slotKey(slot)), slot) }
+  catch { return failure('unavailable', '当前环境无法读取本地存档') }
 }
 
 export function loadGame(): LoadResult {
-  try {
-    const storage = getStorage()
-    if (!storage) return { ok: false, code: 'unavailable', message: '当前环境不支持读取存档。' }
-    const primary = parseEnvelope(storage.getItem(SAVE_KEY))
-    if (primary) return { ok: true, state: primary.envelope.state, source: 'primary', migrated: primary.migrated, savedAt: primary.envelope.savedAt }
-    const backup = parseEnvelope(storage.getItem(BACKUP_SAVE_KEY))
-    if (backup) return { ok: true, state: backup.envelope.state, source: 'backup', migrated: backup.migrated, savedAt: backup.envelope.savedAt }
-    return { ok: false, code: storage.getItem(SAVE_KEY) || storage.getItem(BACKUP_SAVE_KEY) ? 'corrupt' : 'missing', message: storage.getItem(SAVE_KEY) || storage.getItem(BACKUP_SAVE_KEY) ? '存档文件损坏，已无法恢复。' : '没有找到存档。' }
-  } catch {
-    return { ok: false, code: 'unavailable', message: '当前环境无法读取本地存档。' }
-  }
+  const primary = readSlot('primary')
+  const backup = readSlot('backup')
+  if (primary.ok) return !backup.ok && backup.code !== 'missing'
+    ? { ...primary, message: `${primary.message} · 上一备份不可用（${backup.message}）` } : primary
+  if (backup.ok) return { ...backup, message: `${primary.message} · ${backup.message}` }
+  if (primary.code === 'missing') return backup
+  return backup.code === 'missing' ? primary : { ...primary, message: `${primary.message} · ${backup.message}` }
 }
 
-export function clearSaves(): void {
+export function continueGame(): LoadResult {
+  const snapshot = readSlot('interrupt')
+  const safe = loadGame()
+  if (snapshot.ok && (!safe.ok || snapshot.savedAt >= safe.savedAt)) return snapshot
+  if (!snapshot.ok && snapshot.code !== 'missing') {
+    if (!safe.ok) return { ...snapshot, message: `${snapshot.message} · ${safe.message}` }
+    return { ...safe, message: `${snapshot.message} · 回退至${safe.message}` }
+  }
+  return safe
+}
+
+export function hasSave() { return continueGame().ok }
+
+export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'primary', overwrite = false): SaveResult {
+  if (slot !== 'interrupt' && (!state.player.alive || state.enemies.length > 0))
+    return { ok: false, code: 'unsafe', message: '危险中只能保存中断快照' }
   try {
-    const storage = getStorage()
-    storage?.removeItem(SAVE_KEY)
-    storage?.removeItem(BACKUP_SAVE_KEY)
-  } catch {
-    return
+    const storage = window.localStorage
+    const key = slotKey(slot)
+    const raw = storage.getItem(key)
+    const previous = parse(raw, slot)
+    const auto = slot === 'primary'
+    const backupRaw = auto ? storage.getItem(BACKUP_SAVE_KEY) : null
+    const backup = parse(backupRaw, 'backup')
+    if ([previous, backup].some(result => !result.ok && (result.code === 'migration' || result.code === 'future')))
+      return { ok: false, code: 'protected', message: '旧档迁移失败或版本过高，禁止覆盖。请使用其他手动槽。' }
+    if (auto && !previous.ok && previous.code === 'corrupt' && !backup.ok && !overwrite)
+      return { ok: false, code: 'protected', message: '自动档损坏且无有效备份，请另存到手动槽。' }
+    if (MANUAL_SLOTS.some(id => id === slot) && raw !== null && !overwrite)
+      return { ok: false, code: 'confirm', message: '请确认覆盖这个槽位' }
+    const envelope: SaveEnvelope = { schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION,
+      worldSeed: state.worldSeed, savedAt: now, state: slot === 'interrupt' ? setPausedBy(state, 'visibility') : state }
+    const serialized = JSON.stringify(envelope)
+    const check = parse(serialized, slot)
+    if (!check.ok) return { ok: false, code: 'serialization', message: `保存失败 · ${check.message}` }
+    const rotate = auto && previous.ok && raw !== null
+    if (rotate) storage.setItem(BACKUP_SAVE_KEY, raw)
+    try { storage.setItem(key, serialized) }
+    catch (error) {
+      if (rotate) {
+        if (backupRaw === null) storage.removeItem(BACKUP_SAVE_KEY)
+        else storage.setItem(BACKUP_SAVE_KEY, backupRaw)
+      }
+      throw error
+    }
+    return { ok: true, savedAt: now, usedBackup: rotate }
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'QuotaExceededError')
+      return { ok: false, code: 'quota', message: '存档空间不足，保留了现有存档。' }
+    return { ok: false, code: 'unavailable', message: '无法写入本地存储，保留了现有存档。' }
   }
 }
