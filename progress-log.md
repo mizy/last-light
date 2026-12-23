@@ -74,3 +74,9 @@ M1 实现了准备日程与明确休息、三手动槽和安全点、中断与�
 ## 第一章 M2
 
 基于 512c7fe 冻结模拟存档 tools/fixtures/save-v2.json。`10fac7a` 完成十二处室内、七天准备与护契折返，存档 v3。两局桌面封门并读档，另测模拟触屏、原主线和离线。修复变电站误触、粒子缓冲区和竖屏遮挡后复测通过。证据与遗留统一记在 docs/last-light-1.0-progress.md。
+
+## 第一章 M3
+
+从 74cfa0c 冻结 v3，并对照 vertical-slice-spec 的三日流程、连续收支和四种决定。测试、复测和交接见 docs/last-light-1.0-progress.md。
+
+实现 `e319e64`，0.4.0 / v4。四种决定均经 Chrome 跨日、刷新复验，接纳和拒绝可徒步，接纳线手动读回后可改乘房车。实测修正了缺床按钮定位、折叠床辨识、暖棚遮挡和窄屏室内取景。领域、构建、M1 与 M2 浏览器回归通过。`/Users/miaozhuang/Last-Light-1.0-evidence/M3-74cfa0c.d8wpet/index.html` 汇总证据。真机和性能未测，下一阶段处理三条远征与战斗。仅记录 `stale_daemon`。
