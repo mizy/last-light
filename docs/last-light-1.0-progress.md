@@ -269,3 +269,29 @@ Apple M2 Pro，32 GiB，macOS arm64，Chrome 159.0.8154.113 无头模式，ANGLE
 - 保留 `631d77c` 和未提交的 `tsconfig.tsbuildinfo`，SHA-256 仍为 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。见 `baseline.txt`、`version.txt`。只提交本地 main，记录 `stale_daemon`，未重启、推送或发布。
 
 **待独立复审**　五项拒绝原因已修复并自行复验。真机触控与帧率、实际扬声器听感、首次自然游玩时长仍未实测。本轮未复测上轮 28 倍 CPU 限速下的 24.8 fps，保留低于目标的记录。整章验收仍待后续节点完成。
+
+## 第二轮审查修复 · 2026-12-24
+
+基线 `f716d3d`，本地 main 修复 `e21e7f5`。应用与内容版本 1.0.0、存档格式 v6 不变。以下为修复节点自测，[独立复测目录](file:///Users/miaozhuang/Last-Light-1.0-evidence/fix2-f716d3d.SLUaUH/index.html)。
+
+### M1 / M4　旧版营地中断
+
+- 用 `9ebf2c7` 对应的 M6 生产包，在隔离 Chrome 从灾前第七天走到物流车间，命令塞拉撤回。第四天打开营地菜单后刷新，旧版读回仍允许出面。`tools/fixtures/save-v6-camp.json` 是浏览器写出的原始中断，未改坐标、世界种子或内容，和 `legacy/camp-v6.json` 的 SHA-256 相同。见 `capture.mjs`、`fixture.log`、`legacy/withdrawn-reloaded.png`。
+- `old.log`、`before.log`、`after.log` 对照只放这一份快照时的结果。旧版可读，上一轮判损坏，本轮正常恢复并禁用出面。`storage` 读取 v6 时调用 `domain.migrateCampEvent`，仅替换旧规则允许但现场已禁用的出面选项。其余 ID、顺序、状态与位置继续按当前规则校验。写入和直接提交仍拒绝过期资格。
+- 通过单档恢复、时钟、位置、队伍及远征物资对照、强刷和潜入绕过。敌意未增加。无关升级选项、错误禁用状态、异地菜单和负库存均拒读。重新跟随到场后可正常出面。见 `verified/camp-migrated.png`、`verified/camp-restored.json`、`verified/camp-continued.png`、`verified/sela-present.png`。
+
+### M5　最近通关槽损坏
+
+- `before.log` 重现有无可读往期档均被阻止重开。现在先按种子及结局查重。找到即复用，无匹配则另存独立往期槽，返回 `pastEnding`。遇到已占用的时间戳继续查找空位，保留损坏、未来版本与迁移失败原文。空间不足时继续阻止覆盖，解除故障后确认可重试。
+- 用本轮新游戏经原主线、转移伤员与开放聚落获得的 `verified/completed.json` 测试。390×844 模拟触屏复用已有往期档，1440×900 桌面缺少副本时注入配额失败再恢复。两组均验证旧原文未覆盖、仅一份可读往期档、重开种子独立、从列表复读回到同一结局。见 `verified/duplicate-slots.png`、`verified/alternate-quota.png`、`verified/alternate-restored.png`、`verified/report.json`。
+
+### 回归、失败与留存
+
+- `final-check.log`、`final-static.log`、`modules.log` 的 `pnpm check`、非增量类型检查、两份新增用例所在 TS 文件的严格检查、浏览器脚本及 Service Worker 语法、跨模块入口检查均通过。`focused.log` 记录新增用例的局部变量重名，改名后 `focused2.log` 与综合检查均通过。
+- 两次 `pnpm build` 分别输出至仓库外 `dist` 和 `final`，Vite 缓存独立。首次兼容测试 `compat/duplicate-slots.png` 发现旧提示暂时遮住竖屏槽位时间，打开读档列表时清除旧提示，最终构建重跑 `M1_ROUTE=compat` 通过。见 `build.log`、`final-build.log`、`final-package.json`。Three.js 独立包仍为 687.43 kB，有体积警告。
+- 首次构建在标题联网缓存后关页禁网冷开，同源连走接纳伊芙、医疗投入、房车物流、守门开放和拒绝伊芙、徒步通信、败退恢复、断电封闭。两次专用槽配额失败均恢复。第二次重开后复读第一周目报告一致。禁网后 291 次响应全部来自 Service Worker。见 `offline/report.json`、`offline/outcomes.json` 和 `offline/refuse-pair.png`。终构建只追加打开读档列表时的提示清理，未再跑整套禁网双周目。
+- `replay.log` 复读历史 235 份及本轮 21 份，合计 256 份。v4 为 70 份，v5 为 17 份，旧内容 v6 为 56 份，1.0.0 v6 为 113 份。全部成功读取、另存中断和复读，原文未变。`migrated-v1.json` 至 `migrated-v6.json` 为各版本迁移结果。
+- `browser-totals.json` 汇总旧版取样、最终兼容复测和禁网双周目，共 88 张截图与 414 次响应，无请求失败或控制台错误。两组修复版用例各出现一条 Three.js Context Lost 信息，后续流程成功。三个端口均已释放。`index-check.log` 检查报告 154 个链接、10 张主图及三种视口。
+- `baseline.txt` 与 `version.txt` 核对本地 main、`631d77c` 祖先与用户未提交文件。`tsconfig.tsbuildinfo` SHA-256 保持 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。仅记录 `stale_daemon`，未重启、推送或发布。
+
+**待复审**　两项存档阻塞已修复并自行复验。真机触控与帧率、扬声器听感、首次自然通关时长未测。本轮未复测上轮极端 CPU 限速下的低帧率。整章独立验收尚未完成。
