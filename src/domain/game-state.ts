@@ -1,17 +1,9 @@
 import { getMapBounds, resolvePlayerPosition } from './district-collision'
-import { CONTENT_VERSION, type ChoiceId, type EventId, type ExpeditionNodeId } from './content-ids'
+import { CONTENT_VERSION } from '../content'
 import type { BunkerUpgradeId, GameMode, GamePhase, PauseReason, Vec2 } from './types'
 
-export const CONTROLLER_KINDS = ['human', 'npc-ai', 'agent', 'script'] as const
-export type ControllerKind = typeof CONTROLLER_KINDS[number]
-export const RESOURCE_IDS = ['food', 'water', 'fuel', 'power', 'medicine', 'materials', 'ammunition'] as const
-export type ResourceId = typeof RESOURCE_IDS[number]
-export const ENEMY_KINDS = ['灰壳犬', '辐甲兽', '流寇'] as const
-export type EnemyKind = typeof ENEMY_KINDS[number]
-export const BUILDING_KINDS = ['bunker', 'cafe', 'gas', 'factory', 'hospital', 'checkpoint', 'supermarket', 'entrance', 'logistics', 'warehouse', 'workshop', 'raider_camp', 'parking', 'exit'] as const
-export type BuildingKind = typeof BUILDING_KINDS[number]
-export const LOG_KINDS = ['info', 'warning', 'success', 'danger'] as const
-export type LogKind = typeof LOG_KINDS[number]
+export type ControllerKind = 'human' | 'npc-ai' | 'agent' | 'script'
+export type ResourceId = 'food' | 'water' | 'fuel' | 'power' | 'medicine' | 'materials' | 'ammunition'
 
 export type ResourceState = Record<ResourceId, number>
 export type ActorState = {
@@ -40,7 +32,7 @@ export type SettlementStats = {
 }
 export type CharacterState = ActorState
 export type EnemyState = ActorState & {
-  kind: EnemyKind
+  kind: '灰壳犬' | '辐甲兽' | '流寇'
   alert: number
   attackCooldown: number
   speed: number
@@ -50,36 +42,36 @@ export type BuildingState = {
   id: string
   name: string
   position: Vec2
-  kind: BuildingKind
+  kind: 'bunker' | 'cafe' | 'gas' | 'factory' | 'hospital' | 'checkpoint' | 'supermarket' | 'logistics' | 'warehouse' | 'workshop' | 'raider_camp' | 'parking' | 'exit'
   open: boolean
   looted: boolean
   repaired: boolean
   highlighted?: boolean
 }
 export type EventChoice = {
-  id: ChoiceId
+  id: string
   label: string
   detail: string
   disabled?: boolean
 }
 export type ActiveEvent = {
-  id: EventId
+  id: string
   title: string
   body: string
   speaker?: string
   choices: EventChoice[]
 }
-export type LogEntry = { id: string; text: string; time: number; kind: LogKind }
+export type LogEntry = { id: string; text: string; time: number; kind: 'info' | 'warning' | 'success' | 'danger' }
 export type ExpeditionState = {
   vehicle: boolean
   carried: ResourceState
   loot: ResourceState
   objectiveDone: boolean
   driverRescued: boolean
-  currentNode: ExpeditionNodeId
+  currentNode: string
   startedAt: number
 }
-export type GameState = {
+export type DemoState = {
   schemaVersion: number
   contentVersion: string
   worldSeed: string
@@ -119,10 +111,10 @@ export type CharacterAction =
 
 export type CharacterObservation = {
   character: ActorState | undefined
-  clock: GameState['clock']
+  clock: DemoState['clock']
   objective: string
-  settlement: GameState['settlement']
-  supplies: GameState['resources']
+  settlement: DemoState['settlement']
+  supplies: DemoState['resources']
   nearbyInteractions: ReturnType<typeof getNearbyInteractions>
   visibleThreats: EnemyState[]
   validChoices: EventChoice[]
@@ -145,7 +137,6 @@ const districtBuildings: BuildingState[] = [
   { id: 'district.supermarket', name: '社区超市', kind: 'supermarket', position: { x: 1010, y: 460 }, open: true, looted: false, repaired: false },
 ]
 const logisticsBuildings: BuildingState[] = [
-  { id: 'region.logistics.entrance', name: '物流区入口', kind: 'entrance', position: { x: 90, y: 420 }, open: true, looted: false, repaired: true },
   { id: 'region.logistics.tollgate', name: '堵塞收费站', kind: 'logistics', position: { x: 170, y: 420 }, open: true, looted: false, repaired: false },
   { id: 'region.logistics.warehouse', name: '物流仓库', kind: 'warehouse', position: { x: 500, y: 220 }, open: true, looted: false, repaired: false },
   { id: 'region.logistics.workshop', name: '维修车间', kind: 'workshop', position: { x: 500, y: 700 }, open: true, looted: false, repaired: false },
@@ -160,7 +151,7 @@ const char = (id: string, name: string, role: string, position: Vec2, options: P
 
 const resourceBlank = (): ResourceState => ({ food: 0, water: 0, fuel: 0, power: 0, medicine: 0, materials: 0, ammunition: 0 })
 
-export const initialGameState: GameState = {
+export const initialDemoState: DemoState = {
   schemaVersion: 1, contentVersion: CONTENT_VERSION, worldSeed: 'last-light-slice-001',
   phase: 'preparation', prepDay: -7, money: 40,
   bunkerUpgrades: { medical: false, workshop: false, water: false, gate: false }, pausedBy: null,
@@ -183,33 +174,33 @@ export const initialGameState: GameState = {
   flags: { signal: false, eveContact: false, eveAccepted: false, eveAided: false, eveOutside: false, eveRefused: false, vehicleRepaired: false, vehicleUnavailable: false, linFound: false, xuFound: false, driverRescued: false, raidDone: false, completed: false, warehouseLooted: false, workshopCleared: false, raiderCampResolved: false, shelterSettled: false, returnPending: false, act2ChoiceMade: false, prepBunkerInspected: false, prepGeneratorRepaired: false, prepWaterRepaired: false, prepStorageExpanded: false, prepRouteChecked: false, prepMedicineReady: false, prepFoodReady: false, prepSignalIgnored: false, prepGateReinforced: false, prepContactEscorted: false },
   objective: '前往地堡确认灾难预警',
   currentEvent: null,
-  eventLog: [{ id: 'start', text: '地堡在风雪中恢复应急照明。先确认这片城区还有谁活着。', time: -7 * 1440 + 600, kind: 'info' }],
+  eventLog: [{ id: 'start', text: '地堡在风雪中恢复应急照明。先确认这片城区还有谁活着。', time: 2 * 1440 + 600, kind: 'info' }],
   expedition: null,
   vehicleHealth: 100,
   vehicleMaxHealth: 100,
   selectedTargetId: null,
-  lastReportAt: -7 * 1440 + 600,
+  lastReportAt: 2 * 1440 + 600,
   step: 0,
 }
 
-const log = (state: GameState, text: string, kind: LogEntry['kind'] = 'info'): GameState => ({ ...state, eventLog: [{ id: `${state.step}-${state.eventLog.length}`, text, time: state.clock.absoluteMinutes, kind }, ...state.eventLog].slice(0, 80) })
-const withClock = (state: GameState, absoluteMinutes: number): GameState => ({ ...state, clock: { ...state.clock, absoluteMinutes, day: Math.floor(absoluteMinutes / 1440), minuteOfDay: ((absoluteMinutes % 1440) + 1440) % 1440 } })
-const updateCharacter = (state: GameState, id: string, update: Partial<CharacterState>): GameState => {
+const log = (state: DemoState, text: string, kind: LogEntry['kind'] = 'info'): DemoState => ({ ...state, eventLog: [{ id: `${state.step}-${state.eventLog.length}`, text, time: state.clock.absoluteMinutes, kind }, ...state.eventLog].slice(0, 80) })
+const withClock = (state: DemoState, absoluteMinutes: number): DemoState => ({ ...state, clock: { ...state.clock, absoluteMinutes, day: Math.floor(absoluteMinutes / 1440), minuteOfDay: ((absoluteMinutes % 1440) + 1440) % 1440 } })
+const updateCharacter = (state: DemoState, id: string, update: Partial<CharacterState>): DemoState => {
   const characters = state.characters.map(c => c.id === id ? { ...c, ...update } : c)
   const player = id === 'player' ? { ...state.player, ...update } : state.player
   const party = state.party.map(c => c.id === id ? { ...c, ...update } : c)
   return { ...state, characters, player, party }
 }
-const updateActorController = (state: GameState, id: string, controller: ControllerKind): GameState => {
+const updateActorController = (state: DemoState, id: string, controller: ControllerKind): DemoState => {
   if (id === 'player') return { ...state, player: { ...state.player, controller } }
   if (state.enemies.some(enemy => enemy.id === id)) return { ...state, enemies: state.enemies.map(enemy => enemy.id === id ? { ...enemy, controller } : enemy) }
   return updateCharacter(state, id, { controller })
 }
-const updateBuilding = (state: GameState, id: string, update: Partial<BuildingState>): GameState => ({ ...state, buildings: state.buildings.map(b => b.id === id ? { ...b, ...update } : b) })
-const getCharacter = (state: GameState, id: string) => id === 'player' ? state.player : state.characters.find(c => c.id === id)
-const getBuilding = (state: GameState, id: string) => state.buildings.find(b => b.id === id)
+const updateBuilding = (state: DemoState, id: string, update: Partial<BuildingState>): DemoState => ({ ...state, buildings: state.buildings.map(b => b.id === id ? { ...b, ...update } : b) })
+const getCharacter = (state: DemoState, id: string) => id === 'player' ? state.player : state.characters.find(c => c.id === id)
+const getBuilding = (state: DemoState, id: string) => state.buildings.find(b => b.id === id)
 
-function objectiveAfterTown(state: GameState): string {
+function objectiveAfterTown(state: DemoState): string {
   if (!state.flags.signal) return '前往咖啡厅或加油站寻找求救信号'
   if (!state.flags.eveContact) return '前往医院或地堡处理伊芙的求救信号'
   if (!state.flags.vehicleRepaired && !state.flags.eveAccepted && !state.flags.eveAided) return '准备队伍和远征资源'
@@ -218,30 +209,29 @@ function objectiveAfterTown(state: GameState): string {
   return '返回地堡查看高能实验区线索'
 }
 
-function makeChoiceEvent(id: EventId, title: string, body: string, choices: EventChoice[], speaker?: string): ActiveEvent { return { id, title, body, speaker, choices } }
+function makeChoiceEvent(id: string, title: string, body: string, choices: EventChoice[], speaker?: string): ActiveEvent { return { id, title, body, speaker, choices } }
 
-function characterNear(state: GameState, id: string, radius = 55) { const c = getCharacter(state, id); return !!c && c.active && distance(state.player.position, c.position) < radius }
-function buildingNear(state: GameState, kind: BuildingState['kind'], radius = 70) { const b = state.buildings.find(x => x.kind === kind); return !!b && distance(state.player.position, b.position) < radius ? b : undefined }
+function characterNear(state: DemoState, id: string, radius = 55) { const c = getCharacter(state, id); return !!c && c.active && distance(state.player.position, c.position) < radius }
+function buildingNear(state: DemoState, kind: BuildingState['kind'], radius = 70) { const b = state.buildings.find(x => x.kind === kind); return !!b && distance(state.player.position, b.position) < radius ? b : undefined }
 
-export function getNearbyInteractions(state: GameState): { id: string; label: string; detail: string; type: 'building' | 'character' | 'enemy' }[] {
+export function getNearbyInteractions(state: DemoState): { id: string; label: string; detail: string; type: 'building' | 'character' | 'enemy' }[] {
   const result: { id: string; label: string; detail: string; type: 'building' | 'character' | 'enemy' }[] = []
-  const partyIds = state.mode === 'logistics' ? new Set(state.party.map(member => member.id)) : null
   state.buildings.filter(b => b.open && distance(state.player.position, b.position) < 72).forEach(b => result.push({ id: b.id, label: `进入 ${b.name}`, detail: b.looted ? '资源点已处理，仍可触发事件' : '探索、搜刮或处理事件', type: 'building' }))
-  state.characters.filter(c => c.active && c.id !== 'player' && (!partyIds || partyIds.has(c.id)) && distance(state.player.position, c.position) < 58).forEach(c => result.push({ id: c.id, label: `与 ${c.name} 交谈`, detail: c.role, type: 'character' }))
+  state.characters.filter(c => c.active && c.id !== 'player' && distance(state.player.position, c.position) < 58).forEach(c => result.push({ id: c.id, label: `与 ${c.name} 交谈`, detail: c.role, type: 'character' }))
   state.enemies.filter(e => distance(state.player.position, e.position) < 95).forEach(e => result.push({ id: e.id, label: `锁定 ${e.name}`, detail: e.alert > 50 ? '已警戒' : '未完全警戒', type: 'enemy' }))
   return result
 }
 
-export function getReachableInteractions(state: GameState) { return getNearbyInteractions(state) }
-export function getValidChoices(state: GameState) { return state.currentEvent?.choices.filter(choice => !choice.disabled) ?? [] }
-export function getVisibleThreats(state: GameState) { return state.enemies.filter(enemy => distance(state.player.position, enemy.position) < 230) }
-export function getKnownExits(state: GameState) { return state.buildings.filter(building => building.kind === 'checkpoint' || building.kind === 'exit') }
-export function observeCharacter(state: GameState, characterId = 'player'): CharacterObservation {
+export function getReachableInteractions(state: DemoState) { return getNearbyInteractions(state) }
+export function getValidChoices(state: DemoState) { return state.currentEvent?.choices.filter(choice => !choice.disabled) ?? [] }
+export function getVisibleThreats(state: DemoState) { return state.enemies.filter(enemy => distance(state.player.position, enemy.position) < 230) }
+export function getKnownExits(state: DemoState) { return state.buildings.filter(building => building.kind === 'checkpoint' || building.kind === 'exit') }
+export function observeCharacter(state: DemoState, characterId = 'player'): CharacterObservation {
   const character = characterId === 'player' ? state.player : [...state.characters, ...state.enemies].find(actor => actor.id === characterId)
   return { character, clock: state.clock, objective: state.objective, settlement: state.settlement, supplies: state.resources, nearbyInteractions: getNearbyInteractions(state), visibleThreats: getVisibleThreats(state), validChoices: getValidChoices(state) }
 }
 
-function startEveEvent(state: GameState): GameState {
+function startEveEvent(state: DemoState): DemoState {
   return { ...state, currentEvent: makeChoiceEvent('eve.contact', '白布来客', '伊芙扶着伤员停在医院外。她没有要求你相信她，只要求给伤员一晚时间。', [
     { id: 'eve.accept', label: '接纳她们进入地堡', detail: '食物 -6，净水 -3，人口 +3，进入超容' },
     { id: 'eve.limited_aid', label: '只提供有限援助', detail: '食物 -3，药品 -1，伊芙留在外围' },
@@ -250,16 +240,16 @@ function startEveEvent(state: GameState): GameState {
   ], '伊芙') }
 }
 
-function startExpeditionEvent(state: GameState): GameState {
+function startExpeditionEvent(state: DemoState): DemoState {
   const canVehicle = state.flags.vehicleRepaired && state.resources.fuel >= 3
   return { ...state, currentEvent: makeChoiceEvent('expedition.prepare', '准备远征', '地图桌上标出东部物流区。你可以现在出发，也可以改为徒步承担更高寒冷风险。', [
-    { id: 'expedition.prepare.logistics', label: canVehicle ? '驾驶房车出发' : '徒步出发', detail: canVehicle ? '燃料 -3，携带量更高' : '不消耗燃料，寒冷 +1，时间更长' },
-    { id: 'expedition.prepare.radio', label: canVehicle ? '用无线电确认徒步路线' : '用无线电确认路线后徒步', detail: '不消耗燃料，寒冷风险更高，但保留车辆' },
-    { id: 'expedition.prepare.rest', label: '留在地堡休息', detail: '世界继续运行 6 个游戏小时，伤势恢复' },
+    ...(canVehicle ? [{ id: 'expedition.vehicle', label: '驾驶房车出发', detail: '燃料 -3，携带量更高' }] : []),
+    { id: 'expedition.foot', label: '徒步出发', detail: '不消耗燃料，寒冷 +1，时间更长' },
+    { id: 'expedition.rest', label: '留在地堡休息', detail: '世界继续运行 6 个游戏小时，伤势恢复' },
   ], '塞拉') }
 }
 
-function startRaidEvent(state: GameState): GameState {
+function startRaidEvent(state: DemoState): DemoState {
   return { ...state, currentEvent: makeChoiceEvent('raid.small', '地堡袭扰', '外面有人在试门。他们知道这里还有电。你需要在实时世界里决定先保护什么。', [
     { id: 'raid.defend', label: '迎战', detail: '弹药 -4，设施安全，可能轻伤' },
     { id: 'raid.negotiate', label: '谈判', detail: '食物 -4 或燃料 -2，敌意下降' },
@@ -268,7 +258,7 @@ function startRaidEvent(state: GameState): GameState {
   ], '塞拉') }
 }
 
-function startPreparationEvent(state: GameState): GameState {
+function startPreparationEvent(state: DemoState): DemoState {
   const day = state.prepDay
   const events: Record<number, ActiveEvent> = {
     [-7]: makeChoiceEvent('prep.day7', '确认预警', '新闻里的高能异常只剩七天。你需要先确认地堡能否撑过第一晚。', [
@@ -313,7 +303,7 @@ function startPreparationEvent(state: GameState): GameState {
   return { ...state, currentEvent: events[day] ?? null }
 }
 
-function startShelterEvent(state: GameState): GameState {
+function startShelterEvent(state: DemoState): DemoState {
   return { ...state, currentEvent: makeChoiceEvent('shelter.day1', '灾后第一天', '地堡封闭后，第一份日报落在桌面上。先决定要把有限的电力用在哪里。', [
     { id: 'shelter1.repair_power', label: '修复基础电力', detail: '电力 +2，威胁 +1' },
     { id: 'shelter1.check_radio', label: '调查无线电', detail: '确认伊芙的求救信号' },
@@ -321,7 +311,7 @@ function startShelterEvent(state: GameState): GameState {
   ]) }
 }
 
-function startReturnEvent(state: GameState): GameState {
+function startReturnEvent(state: DemoState): DemoState {
   return { ...state, currentEvent: makeChoiceEvent('return.settlement', '远征返回结算', '带回来的物资已经放到地堡门口。你要先照顾伤员，还是先把这次路线记录整理出来？', [
     { id: 'return1.treat_wounded', label: '治疗伤员', detail: '药品 -1，恢复一名伤员', disabled: state.resources.medicine < 1 },
     { id: 'return1.store_resources', label: '清点并入库', detail: '士气 +1，补给进入地堡' },
@@ -329,19 +319,16 @@ function startReturnEvent(state: GameState): GameState {
   ]) }
 }
 
-function startUpgradeEvent(state: GameState): GameState {
-  const options: EventChoice[] = [
+function startUpgradeEvent(state: DemoState): DemoState {
+  return { ...state, currentEvent: makeChoiceEvent('bunker.upgrade', '地堡升级', '物流区带回的材料只够完成一项基础升级。选择会改变下一次袭扰的风险。', [
     { id: 'upgrade.medical', label: '启用医疗室', detail: '建材 -10，电力 -2，夜间治疗伤员', disabled: state.resources.materials < 10 || state.resources.power < 2 },
     { id: 'upgrade.workshop', label: '启用制造间', detail: '建材 -10，电力 -2，后续修理更容易', disabled: state.resources.materials < 10 || state.resources.power < 2 },
     { id: 'upgrade.water', label: '升级净水站', detail: '建材 -8，电力 -1，每日净水产出提高', disabled: state.resources.materials < 8 || state.resources.power < 1 },
     { id: 'upgrade.gate', label: '升级防爆门', detail: '建材 -10，袭扰损失降低', disabled: state.resources.materials < 10 },
-  ]
-  const choices = options.filter(choice => !choice.disabled)
-  if (choices.length === 0) return log({ ...state, phase: 'raid', objective: '回到地堡入口处理即将到来的袭扰' }, '建材或电力不足，无法完成升级，直接准备应对袭扰。', 'warning')
-  return { ...state, currentEvent: makeChoiceEvent('bunker.upgrade', '地堡升级', '物流区带回的材料只够完成一项基础升级。选择会改变下一次袭扰的风险。', choices) }
+  ]) }
 }
 
-function startAct2Event(state: GameState): GameState {
+function startAct2Event(state: DemoState): DemoState {
   return { ...state, currentEvent: makeChoiceEvent('act2.hook', '高能实验区的信号', '远处的灯在雪线后重新亮起。你可以把地堡关成一个安全的壳，也可以向新的幸存者开放入口。', [
     { id: 'hook.close_bunker', label: '关闭地堡', detail: '安全 +1，保持封闭' },
     { id: 'hook.open_settlement', label: '开放聚落', detail: '人口容量 +2，威胁 +1，迎来更多线索' },
@@ -349,7 +336,7 @@ function startAct2Event(state: GameState): GameState {
   ]) }
 }
 
-function startSummaryEvent(state: GameState): GameState {
+function startSummaryEvent(state: DemoState): DemoState {
   return { ...state, currentEvent: makeChoiceEvent('slice.summary', '首个切片完成', '你已经看到一次准备、远征、结算、升级和袭扰的完整后果。第二幕从这条高能信号继续。', [
     { id: 'summary.continue', label: '继续保留当前世界', detail: '停在第二幕开端，后续内容仍可接入' },
     { id: 'summary.restart', label: '重新开始', detail: '回到第 -7 天，保留本地设置' },
@@ -357,7 +344,7 @@ function startSummaryEvent(state: GameState): GameState {
   ]) }
 }
 
-function advancePreparationDay(state: GameState): GameState {
+function advancePreparationDay(state: DemoState): DemoState {
   if (state.prepDay === -1) {
     const next = withClock({ ...state, phase: 'disaster', prepDay: 0, objective: '在灾难中回到地堡', flags: { ...state.flags, prepComplete: true } }, 600)
     return { ...next, currentEvent: makeChoiceEvent('disaster.day0', '灾难发生', '连续闪光穿过雪幕，电网在同一刻停止。塞拉已经进入地堡，而你还在城区外。', [{ id: 'disaster.enter_shelter', label: '沿备用维护通道回到地堡', detail: '塞拉折返救回主角，地堡正式封闭' }]) }
@@ -366,7 +353,7 @@ function advancePreparationDay(state: GameState): GameState {
   return log(withClock({ ...state, prepDay: nextDay, objective: `前往地堡确认第 ${nextDay} 天准备行动` }, state.clock.absoluteMinutes + 1440), `准备期进入第 ${nextDay} 天。`, 'info')
 }
 
-function completePreparationEvent(state: GameState, choiceId: ChoiceId): GameState {
+function completePreparationEvent(state: DemoState, choiceId: string): DemoState {
   let next = state
   if (choiceId === 'prep7.inspect_bunker') next.flags = { ...next.flags, prepBunkerInspected: true }
   if (choiceId === 'prep7.investigate_lab') next.flags = { ...next.flags, labRumor: true }
@@ -395,19 +382,19 @@ function completePreparationEvent(state: GameState, choiceId: ChoiceId): GameSta
   return log(advancePreparationDay(next), `已完成第 ${state.prepDay} 天的准备行动。`, 'success')
 }
 
-function enterLogistics(state: GameState, vehicle: boolean): GameState {
+function enterLogistics(state: DemoState, vehicle: boolean): DemoState {
   const carried = resourceBlank()
   const take = (key: ResourceId, amount: number) => { const actual = Math.min(state.resources[key], amount); carried[key] = actual; return actual }
   take('food', 4); take('water', 4); take('medicine', 1); take('ammunition', vehicle ? 2 : 4)
   const resources = cloneResources(state.resources)
   ;(['food', 'water', 'medicine', 'ammunition'] as ResourceId[]).forEach(k => { resources[k] -= carried[k] })
   if (vehicle) resources.fuel = Math.max(0, resources.fuel - 3)
-  const expedition: ExpeditionState = { vehicle, carried, loot: resourceBlank(), objectiveDone: false, driverRescued: false, currentNode: 'region.logistics.entrance', startedAt: state.clock.absoluteMinutes }
+  const expedition: ExpeditionState = { vehicle, carried, loot: resourceBlank(), objectiveDone: false, driverRescued: false, currentNode: 'region.logistics.tollgate', startedAt: state.clock.absoluteMinutes }
   const expeditionMembers = state.characters.filter(c => c.joined && c.alive).map((c, index) => ({ ...c, active: true, position: { x: 90, y: 445 + index * 24 } }))
-  return log({ ...state, mode: 'logistics', phase: 'expedition', buildings: logisticsBuildings.map(b => ({ ...b })), resources, expedition, enemies: [], objective: '进入物流区并穿过收费站，取得房车零件', currentEvent: null, player: { ...state.player, position: { x: 90, y: 420 } }, party: expeditionMembers, characters: state.characters.map(c => c.joined ? { ...c, active: true, position: { x: 90, y: 445 } } : c) }, vehicle ? '房车驶向东部物流区。' : '你们背着物资徒步进入物流区，寒冷开始上升。', 'info')
+  return log({ ...state, mode: 'logistics', phase: 'expedition', buildings: logisticsBuildings.map(b => ({ ...b })), resources, expedition, enemies: [], objective: '穿过收费站，取得房车零件', currentEvent: null, player: { ...state.player, position: { x: 110, y: 420 } }, party: expeditionMembers, characters: state.characters.map(c => c.joined ? { ...c, active: true, position: { x: 90, y: 445 } } : c) }, vehicle ? '房车驶向东部物流区。' : '你们背着物资徒步进入物流区，寒冷开始上升。', 'info')
 }
 
-function returnFromLogistics(state: GameState): GameState {
+function returnFromLogistics(state: DemoState): DemoState {
   if (!state.expedition) return state
   const resources = cloneResources(state.resources)
   ;(['food', 'water', 'fuel', 'power', 'medicine', 'materials', 'ammunition'] as ResourceId[]).forEach(k => { resources[k] += state.expedition!.loot[k] })
@@ -416,7 +403,7 @@ function returnFromLogistics(state: GameState): GameState {
   return log(next, completed ? '远征成功返回。房车零件和物流区线索已经带回地堡。' : '远征撤离。你们带回了有限物资，但主要目标还未完成。', completed ? 'success' : 'warning')
 }
 
-function spawnEnemies(state: GameState, kind: EnemyState['kind'], position: Vec2, count: number): GameState {
+function spawnEnemies(state: DemoState, kind: EnemyState['kind'], position: Vec2, count: number): DemoState {
   const templates: Record<EnemyState['kind'], Omit<EnemyState, 'id' | 'position'>> = {
     灰壳犬: { name: '灰壳犬', role: '辐射异变生物', kind: '灰壳犬', health: 45, maxHealth: 45, stamina: 100, cold: 0, injury: 0, joined: false, recruitable: false, controller: 'npc-ai', alive: true, active: true, alert: 100, attackCooldown: 0, speed: 78, damage: 12 },
     辐甲兽: { name: '辐甲兽', role: '辐射异变生物', kind: '辐甲兽', health: 180, maxHealth: 180, stamina: 100, cold: 0, injury: 0, joined: false, recruitable: false, controller: 'npc-ai', alive: true, active: true, alert: 100, attackCooldown: 0, speed: 38, damage: 28 },
@@ -426,8 +413,8 @@ function spawnEnemies(state: GameState, kind: EnemyState['kind'], position: Vec2
   return log({ ...state, enemies: [...state.enemies, ...created] }, `${kind}进入警戒，实时战斗开始。`, 'danger')
 }
 
-function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId): GameState {
-  let next: GameState = { ...state, currentEvent: null }
+function completeEvent(state: DemoState, event: ActiveEvent, choiceId: string): DemoState {
+  let next: DemoState = { ...state, currentEvent: null }
   if (event.id.startsWith('prep.day')) {
     return completePreparationEvent(next, choiceId)
   } else if (event.id === 'disaster.day0') {
@@ -443,7 +430,6 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
       next.flags = { ...next.flags, signal: true }
       next.objective = '前往医院或地堡处理伊芙的求救信号'
     } else {
-      next.flags = { ...next.flags, signal: true }
       next.settlement = { ...next.settlement, morale: clamp(next.settlement.morale + 2) }
       next.objective = '前往医院或地堡处理伊芙的求救信号'
     }
@@ -472,70 +458,36 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
       next = log(next, '伊芙扶着伤员离开。无线电里的水站线索也随之中断。', 'warning')
     }
   } else if (event.id === 'expedition.prepare') {
-    if (choiceId === 'expedition.prepare.rest') {
+    if (choiceId === 'expedition.rest') {
       next = withClock(next, next.clock.absoluteMinutes + 360)
       next = updateCharacter(next, 'player', { injury: Math.max(0, next.player.injury - 1), health: Math.min(next.player.maxHealth, next.player.health + 20) })
       next.objective = '准备队伍和远征资源'
       next = log(next, '你在地堡休息了 6 个游戏小时，世界没有停下来。', 'info')
     } else {
-      next = enterLogistics(next, choiceId === 'expedition.prepare.logistics' && next.flags.vehicleRepaired && next.resources.fuel >= 3)
+      next = enterLogistics(next, choiceId === 'expedition.vehicle')
     }
-  } else if (event.id === 'region.logistics') {
-    if (choiceId === 'region.logistics.tollgate.clear_road') {
-      next.resources = { ...next.resources, materials: Math.max(0, next.resources.materials - 2) }
-      next.expedition!.currentNode = 'region.logistics.warehouse'
-      next = withClock(next, next.clock.absoluteMinutes + 120)
-      next.objective = '前往物流仓库寻找补给'
-      next = log(next, '你用建材清理收费站，物流仓库的路线被打通。', 'success')
-    } else if (choiceId === 'region.logistics.tollgate.detour') {
-      next.expedition!.currentNode = 'region.logistics.warehouse'
-      next.player = { ...next.player, cold: clamp(next.player.cold + 1) }
-      next = withClock(next, next.clock.absoluteMinutes + 240)
-      next.objective = '前往物流仓库寻找补给'
-      next = log(next, '你绕过收费站，花费半天时间让开了主路。', 'warning')
-    } else if (choiceId === 'region.logistics.tollgate.ram') {
-      next.expedition!.currentNode = 'region.logistics.warehouse'
-      next.vehicleHealth = Math.max(0, next.vehicleHealth - 15)
-      next.objective = '前往物流仓库寻找补给'
-      next = log(next, '房车撞开路障，车身耐久下降 15。', 'warning')
-    }
-  } else if (event.id === 'region.logistics.warehouse') {
-    if (choiceId === 'region.logistics.warehouse.stealth') {
+  } else if (event.id === 'warehouse.encounter') {
+    if (choiceId === 'warehouse.stealth') {
       next = updateBuilding(next, 'region.logistics.warehouse', { looted: true }); next.expedition = { ...next.expedition!, loot: { ...next.expedition!.loot, food: next.expedition!.loot.food + 6, fuel: next.expedition!.loot.fuel + 3 }, currentNode: 'region.logistics.workshop' }; next.objective = '前往维修车间寻找房车零件'; next = log(next, '你避开灰壳犬群，快速搜走仓库里的食物和燃料。', 'success')
-    } else if (choiceId === 'region.logistics.warehouse.light') {
+    } else if (choiceId === 'warehouse.light') {
       next.resources = { ...next.resources, fuel: Math.max(0, next.resources.fuel - 1) }; next = updateBuilding(next, 'region.logistics.warehouse', { looted: true }); next.expedition = { ...next.expedition!, loot: { ...next.expedition!.loot, food: next.expedition!.loot.food + 6, fuel: next.expedition!.loot.fuel + 2 }, currentNode: 'region.logistics.workshop' }; next = log(next, '强光逼退灰壳犬，消耗了 1 单位燃料。', 'success')
-    } else if (choiceId === 'region.logistics.warehouse.combat') {
+    } else if (choiceId === 'warehouse.combat') {
       next = spawnEnemies(next, '灰壳犬', { x: 550, y: 220 }, 3); next.expedition!.currentNode = 'region.logistics.warehouse'; next.objective = '清除灰壳犬或从仓库撤出'
     } else {
       next.expedition!.currentNode = 'region.logistics.workshop'; next.objective = '前往维修车间寻找房车零件'; next = log(next, '你放弃了仓库，保留时间和生命。', 'warning')
     }
-  } else if (event.id === 'region.logistics.workshop') {
-    if (choiceId === 'region.logistics.workshop.stealth') { next.expedition!.loot.materials += 3; next.expedition!.objectiveDone = true; next.expedition!.currentNode = 'region.logistics.raider_camp'; next.objective = '处理流寇营地或前往停车场'; next = log(next, '你从维修车间带走了房车零件。', 'success') }
-    else if (choiceId === 'region.logistics.workshop.repair_power') { next.resources = { ...next.resources, materials: Math.max(0, next.resources.materials - 1) }; next.expedition!.loot.materials += 2; next.expedition!.objectiveDone = true; next.expedition!.currentNode = 'region.logistics.raider_camp'; next.objective = '处理流寇营地或前往停车场'; next = log(next, '你用建材修复车间电源，取得了额外房车零件。', 'success') }
-    else if (choiceId === 'region.logistics.workshop.combat') { next = spawnEnemies(next, '辐甲兽', { x: 580, y: 700 }, 1); next.objective = '击败辐甲兽或撤离维修车间' }
-  } else if (event.id === 'region.logistics.raider_camp') {
-    const exp = next.expedition!
-    if (choiceId === 'region.logistics.raider_camp.food') { const offered = Math.min(4, exp.carried.food + exp.loot.food); next.expedition = { ...exp, carried: { ...exp.carried, food: Math.max(0, exp.carried.food - Math.min(4, exp.carried.food)) }, loot: { ...exp.loot, food: Math.max(0, exp.loot.food - Math.max(0, offered - exp.carried.food)) }, currentNode: 'region.logistics.parking' }; next.objective = '前往房车停车场处理司机事件'; next = log(next, `流寇收下 ${offered} 单位食物，让出一条通往停车场的路线。`, 'success') }
-    else if (choiceId === 'region.logistics.raider_camp.ammunition') { next.resources = { ...next.resources, ammunition: Math.max(0, next.resources.ammunition - 2) }; next.expedition = { ...exp, currentNode: 'region.logistics.parking' }; next.objective = '前往房车停车场处理司机事件'; next = log(next, '你用两发弹药换来一条替代路线。', 'success') }
-    else if (choiceId === 'region.logistics.raider_camp.intimidate') { next.expedition = { ...exp, currentNode: 'region.logistics.parking' }; next.objective = '前往房车停车场处理司机事件'; next = log(next, '塞拉亮出地堡的标记，流寇让开了道路。', 'success') }
-    else if (choiceId === 'region.logistics.raider_camp.stealth') { next.expedition = { ...exp, currentNode: 'region.logistics.parking' }; next.objective = '前往房车停车场处理司机事件'; next = log(withClock(next, next.clock.absoluteMinutes + 180), '你从营地后方绕过，时间被拖长了。', 'info') }
-    else if (choiceId === 'region.logistics.raider_camp.combat') { next = spawnEnemies(next, '流寇', { x: 920, y: 380 }, 3); next.objective = '击败流寇或撤离营地' }
-  } else if (event.id === 'region.logistics.parking') {
-    if (choiceId === 'region.logistics.parking.rescue_driver') { next.resources = { ...next.resources, medicine: Math.max(0, next.resources.medicine - 1) }; next.expedition!.driverRescued = true; next.expedition!.objectiveDone = true; next.expedition!.currentNode = 'region.logistics.exit'; next.flags = { ...next.flags, driverRescued: true }; next.objective = '前往撤离点带回高能实验区线索'; next = log(next, '司机交出一张被雪水浸透的路线图，标出了高能实验区入口。', 'success') }
-    else if (choiceId === 'region.logistics.parking.water') { next.resources = { ...next.resources, water: Math.max(0, next.resources.water - 1) }; next.expedition!.driverRescued = true; next.expedition!.currentNode = 'region.logistics.exit'; next.objective = '前往撤离点带回有限路线信息'; next = log(next, '你给司机净水，他只来得及说出“西边的灯还亮着”。', 'info') }
-    else { next.expedition!.currentNode = 'region.logistics.exit'; next.objective = '前往撤离点'; next = log(next, '你留下司机，带着已经搜到的零件撤离。', 'warning') }
-  } else if (event.id === 'region.logistics.exit') {
-    if (choiceId === 'region.logistics.exit.evacuate') return returnFromLogistics(next)
-    if (choiceId === 'region.logistics.exit.continue') {
-      next.expedition!.currentNode = 'region.logistics.parking'
-      next = withClock(next, next.clock.absoluteMinutes + 60)
-      next.objective = '返回停车场寻找遗漏线索'
-      return log(next, '你决定继续深入物流区，房车在风雪中掉头。', 'warning')
-    }
-    next.expedition!.currentNode = 'region.logistics.raider_camp'
-    next = withClock(next, next.clock.absoluteMinutes + 120)
-    next.objective = '回到流寇营地检查遗漏线索'
-    return log(next, '你回到流寇营地，寻找被遗漏的路线记录。', 'info')
+  } else if (event.id === 'workshop.encounter') {
+    if (choiceId === 'workshop.stealth') { next.expedition!.loot.materials += 3; next.expedition!.objectiveDone = true; next.expedition!.currentNode = 'region.logistics.raider_camp'; next.objective = '处理流寇营地或前往停车场'; next = log(next, '你从维修车间带走了房车零件。', 'success') }
+    else if (choiceId === 'workshop.detour') { next.expedition!.currentNode = 'region.logistics.raider_camp'; next.objective = '处理流寇营地或前往停车场'; next = updateCharacter(next, 'player', { cold: clamp(next.player.cold + 1) }); next = log(next, '你绕开辐甲兽，付出时间和寒冷代价。', 'warning') }
+    else if (choiceId === 'workshop.combat') { next = spawnEnemies(next, '辐甲兽', { x: 580, y: 700 }, 1); next.objective = '击败辐甲兽或撤离维修车间' }
+  } else if (event.id === 'raider.encounter') {
+    if (choiceId === 'raider.negotiate') { const exp = next.expedition!; const carriedFood = Math.min(4, exp.carried.food); const remaining = 4 - carriedFood; const lootFood = Math.min(remaining, exp.loot.food); next.expedition = { ...exp, carried: { ...exp.carried, food: exp.carried.food - carriedFood }, loot: { ...exp.loot, food: exp.loot.food - lootFood }, currentNode: 'region.logistics.parking' }; next.objective = '前往房车停车场处理司机事件'; next = log(next, `流寇收下 ${carriedFood + lootFood} 单位食物，让出一条通往停车场的路线。`, 'success') }
+    else if (choiceId === 'raider.stealth') { next.expedition!.currentNode = 'region.logistics.parking'; next.objective = '前往房车停车场处理司机事件'; next = log(next, '你从营地后方绕过，时间被拖长了。', 'info'); next = withClock(next, next.clock.absoluteMinutes + 12) }
+    else if (choiceId === 'raider.combat') { next = spawnEnemies(next, '流寇', { x: 920, y: 380 }, 3); next.objective = '击败流寇或撤离营地' }
+  } else if (event.id === 'parking.driver') {
+    if (choiceId === 'driver.rescue') { next.resources = { ...next.resources, medicine: Math.max(0, next.resources.medicine - 1) }; next.expedition!.driverRescued = true; next.expedition!.objectiveDone = true; next.flags = { ...next.flags, driverRescued: true }; next.objective = '前往撤离点带回高能实验区线索'; next = log(next, '司机交出一张被雪水浸透的路线图，标出了高能实验区入口。', 'success') }
+    else if (choiceId === 'driver.water') { next.expedition!.driverRescued = true; next.objective = '前往撤离点带回有限路线信息'; next = log(next, '你给司机净水，他只来得及说出“西边的灯还亮着”。', 'info') }
+    else { next.objective = '前往撤离点'; next = log(next, '你留下司机，带着已经搜到的零件撤离。', 'warning') }
   } else if (event.id === 'return.settlement') {
     if (choiceId === 'return1.treat_wounded') {
       next.resources = { ...next.resources, medicine: Math.max(0, next.resources.medicine - 1) }
@@ -580,20 +532,20 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
     return log(startSummaryEvent(next), '高能实验区的信号已经记录。首个切片进入阶段性总结。', 'success')
   } else if (event.id === 'slice.summary') {
     if (choiceId === 'summary.continue') return { ...next, phase: 'summary', objective: '第二幕开端：等待后续内容接入' }
-    if (choiceId === 'summary.restart') return resetGame()
-    return { ...next, objective: '当前世界可从标题页继续' }
+    if (choiceId === 'summary.restart') return resetDemo()
+    return { ...next, paused: true, pausedBy: 'manual', objective: '已保存当前世界，可从标题页继续' }
   }
   return next
 }
 
-export function chooseEvent(state: GameState, choiceId: ChoiceId): GameState {
-  if (state.paused || !state.currentEvent) return state
+export function chooseEvent(state: DemoState, choiceId: string): DemoState {
+  if (!state.currentEvent) return state
   const choice = state.currentEvent.choices.find(c => c.id === choiceId)
   if (!choice || choice.disabled) return state
   return completeEvent({ ...state, step: state.step + 1 }, state.currentEvent, choiceId)
 }
 
-export function movePlayer(state: GameState, direction: Vec2, deltaMs: number, sprint = false, crouch = false): GameState {
+export function movePlayer(state: DemoState, direction: Vec2, deltaMs: number, sprint = false, crouch = false): DemoState {
   if (state.paused || state.currentEvent || !state.player.alive) return state
   const d = normalize(direction)
   const speed = sprint ? 150 : crouch ? 48 : 82
@@ -616,13 +568,13 @@ export function movePlayer(state: GameState, direction: Vec2, deltaMs: number, s
   return next
 }
 
-export function setActorController(state: GameState, actorId: string, controller: ControllerKind): GameState {
+export function setActorController(state: DemoState, actorId: string, controller: ControllerKind): DemoState {
   const actor = actorId === 'player' ? state.player : [...state.characters, ...state.enemies].find(item => item.id === actorId)
   if (!actor) return state
   return updateActorController(state, actorId, controller)
 }
 
-export function moveActor(state: GameState, actorId: string, direction: Vec2, deltaMs: number, sprint = false, crouch = false): GameState {
+export function moveActor(state: DemoState, actorId: string, direction: Vec2, deltaMs: number, sprint = false, crouch = false): DemoState {
   if (actorId === 'player') return movePlayer(state, direction, deltaMs, sprint, crouch)
   if (state.paused || state.currentEvent) return state
   const actor = [...state.characters, ...state.enemies].find(item => item.id === actorId)
@@ -636,7 +588,7 @@ export function moveActor(state: GameState, actorId: string, direction: Vec2, de
   return updateCharacter({ ...state, step: state.step + 1 }, actorId, { position })
 }
 
-export function attack(state: GameState, mode: 'melee' | 'ranged'): GameState {
+export function attack(state: DemoState, mode: 'melee' | 'ranged'): DemoState {
   if (state.paused || state.currentEvent) return state
   const target = state.enemies.filter(e => distance(state.player.position, e.position) < (mode === 'ranged' ? 155 : 48)).sort((a, b) => distance(state.player.position, a.position) - distance(state.player.position, b.position))[0]
   if (!target) return log(state, mode === 'ranged' ? '没有锁定到远程目标。' : '近战范围内没有目标。', 'warning')
@@ -651,7 +603,7 @@ export function attack(state: GameState, mode: 'melee' | 'ranged'): GameState {
   return damageEnemy({ ...state, player: { ...state.player, stamina: stamina - 20 }, step: state.step + 1 }, target.id, 24, '你用近战武器击中目标。')
 }
 
-function damageEnemy(state: GameState, id: string, damage: number, message: string): GameState {
+function damageEnemy(state: DemoState, id: string, damage: number, message: string): DemoState {
   const enemy = state.enemies.find(e => e.id === id)
   if (!enemy) return state
   const nextHealth = enemy.health - damage
@@ -669,7 +621,7 @@ function damageEnemy(state: GameState, id: string, damage: number, message: stri
   return log({ ...state, enemies: state.enemies.map(e => e.id === id ? { ...e, health: nextHealth, alert: 100 } : e) }, message, 'danger')
 }
 
-export function interact(state: GameState, targetId?: string): GameState {
+export function interact(state: DemoState, targetId?: string): DemoState {
   if (state.paused || state.currentEvent) return state
   const interactions = getNearbyInteractions(state)
   const target = targetId ? interactions.find(x => x.id === targetId) : interactions[0]
@@ -681,7 +633,7 @@ export function interact(state: GameState, targetId?: string): GameState {
   return interactBuilding(state, building)
 }
 
-function interactCharacter(state: GameState, id: string): GameState {
+function interactCharacter(state: DemoState, id: string): DemoState {
   if (id === 'martha_cafe') return log({ ...state, flags: { ...state.flags, signal: true }, objective: '前往医院或地堡处理伊芙的求救信号' }, '玛莎把无线电音量调高：旧水站队正在向东移动。', 'success')
   if (id === 'lin_zhixia') return log({ ...state, flags: { ...state.flags, linFound: true }, objective: state.flags.eveContact ? '准备队伍和远征资源' : state.objective, characters: state.characters.map(c => c.id === id ? { ...c, joined: true } : c) }, '林知夏愿意在地堡建立临时医疗点。', 'success')
   if (id === 'xu_xingyao') return log({ ...state, flags: { ...state.flags, xuFound: true }, objective: '在高速路检查站组织一次远征' }, '许星遥指出房车还需要一块物流区零件。', 'success')
@@ -690,7 +642,7 @@ function interactCharacter(state: GameState, id: string): GameState {
   return log(state, `${getCharacter(state, id)?.name ?? '这个人'}没有新的回应。`)
 }
 
-function interactBuilding(state: GameState, b: BuildingState): GameState {
+function interactBuilding(state: DemoState, b: BuildingState): DemoState {
   if (state.mode === 'district') {
     if (b.kind === 'bunker') {
       if (state.phase === 'preparation') return startPreparationEvent(state)
@@ -709,76 +661,20 @@ function interactBuilding(state: GameState, b: BuildingState): GameState {
     }
     if (b.kind === 'gas') { if (b.looted) return log(state, '加油站已经被搜空，只剩冻住的油泵。', 'warning'); const next = updateBuilding({ ...state, resources: { ...state.resources, fuel: state.resources.fuel + 3 }, objective: state.objective }, b.id, { looted: true }); return log(next, '你从加油站的备用桶里找到燃料。', 'success') }
     if (b.kind === 'supermarket') { if (b.looted) return log(state, '超市货架已经空了。', 'warning'); const next = updateBuilding({ ...state, resources: { ...state.resources, food: state.resources.food + 6, water: state.resources.water + 3 }, objective: state.objective }, b.id, { looted: true }); return log(next, '你快速搜刮超市，带回食物和几箱净水。', 'success') }
-    if (b.kind === 'checkpoint') {
-      if (state.phase === 'preparation' || state.phase === 'disaster') return log(state, '先完成灾难前准备并进入灾后阶段，检查站才会开放远征。', 'warning')
-      if (!state.flags.shelterSettled) return log(state, '先回地堡完成灾后结算。', 'warning')
-      if (!state.flags.eveContact && !state.flags.signal) return log(state, '检查站外的风雪遮住了东部公路，先去找无线电信号。', 'warning')
-      if (!state.flags.eveContact) return log(state, '先处理伊芙的求救信号，再组织远征。', 'warning')
-      return startExpeditionEvent(state)
-    }
+    if (b.kind === 'checkpoint') { if (!state.flags.eveContact && !state.flags.signal) return log(state, '检查站外的风雪遮住了东部公路，先去找无线电信号。', 'warning'); return startExpeditionEvent(state) }
     if (b.kind === 'bunker') { if (!state.flags.eveContact && state.flags.signal) return startEveEvent(state); if (state.flags.eveContact && !state.flags.raidDone && state.expedition === null && state.settlement.threat >= 0 && state.flags.driverRescued) return startRaidEvent(state); return log(state, `地堡状态：人口 ${state.settlement.population} / ${state.settlement.capacity}，当前目标：${state.objective}`, 'info') }
   } else {
-    if (b.kind === 'entrance') {
-      if (state.expedition?.currentNode !== b.id) return log(state, '这里已经不是当前路线节点。', 'info')
-      const next = { ...state, expedition: { ...state.expedition, currentNode: 'region.logistics.tollgate' as const }, objective: '穿过收费站，取得房车零件', player: { ...state.player, position: { x: 170, y: 420 } } }
-      return log(next, '你们抵达物流区入口。前方收费站的路障堵死了主路。', 'info')
-    }
-    if (b.kind === 'logistics') {
-      if (state.expedition?.currentNode !== b.id) return log(state, '道路被障碍挡住，需要先从当前节点推进。', 'warning')
-      return { ...state, currentEvent: makeChoiceEvent('region.logistics', '堵塞收费站', '收费站的路障封住了东部公路。你可以消耗建材清路、绕行，或者让房车撞开障碍。', [
-        { id: 'region.logistics.tollgate.clear_road', label: '用建材清理道路', detail: '建材 -2，时间 +2 小时', disabled: state.resources.materials < 2 },
-        { id: 'region.logistics.tollgate.detour', label: '绕行', detail: '寒冷 +1，时间 +4 小时' },
-        { id: 'region.logistics.tollgate.ram', label: '驾驶房车撞开', detail: '房车耐久 -15', disabled: !state.expedition?.vehicle },
-      ]) }
-    }
-    if (b.kind === 'warehouse') {
-      if (state.expedition?.currentNode !== b.id || b.looted) return log(state, '仓库已经处理过，前往维修车间。', 'info')
-      return { ...state, currentEvent: makeChoiceEvent('region.logistics.warehouse', '物流仓库', '灰壳犬群在货架后低声喘息。仓库里有食物和燃料，但每多停留一分钟，声音都会传得更远。', [
-        { id: 'region.logistics.warehouse.stealth', label: '潜入搜刮', detail: '安全通过，带回食物和燃料' },
-        { id: 'region.logistics.warehouse.light', label: '使用照明和火焰', detail: '燃料 -1，安全通过', disabled: state.resources.fuel < 1 },
-        { id: 'region.logistics.warehouse.combat', label: '战斗', detail: '清除灰壳犬后获得补给' },
-        { id: 'region.logistics.warehouse.abandon', label: '放弃仓库', detail: '无收益，继续前进' },
-      ]) }
-    }
-    if (b.kind === 'workshop') {
-      if (state.expedition?.currentNode !== b.id) return log(state, '维修车间还在更深处。', 'warning')
-      return { ...state, currentEvent: makeChoiceEvent('region.logistics.workshop', '维修车间', '辐甲兽挡在车间电源旁。你可以潜入拿走零件，修复电源取得额外零件，或者战斗。', [
-        { id: 'region.logistics.workshop.stealth', label: '潜入拿走零件', detail: '取得基础房车零件' },
-        { id: 'region.logistics.workshop.repair_power', label: '修复车间电源', detail: '建材 -1，取得额外零件', disabled: state.resources.materials < 1 },
-        { id: 'region.logistics.workshop.combat', label: '攻击弱点', detail: '击败辐甲兽后取得更多零件' },
-      ]) }
-    }
-    if (b.kind === 'raider_camp') {
-      if (state.expedition?.currentNode !== b.id) return log(state, '流寇营地还没有进入你的路线。', 'warning')
-      return { ...state, currentEvent: makeChoiceEvent('region.logistics.raider_camp', '流寇营地', '三名流寇挡住了返回停车场的道路。他们已经看见你的房车。', [
-        { id: 'region.logistics.raider_camp.food', label: '交出食物谈判', detail: '食物最多 -4，安全通过' },
-        { id: 'region.logistics.raider_camp.ammunition', label: '交出弹药买路', detail: '弹药 -2，安全通过', disabled: state.resources.ammunition < 2 },
-        { id: 'region.logistics.raider_camp.intimidate', label: '让塞拉出面', detail: '展示地堡标记，安全通过' },
-        { id: 'region.logistics.raider_camp.stealth', label: '潜入绕过', detail: '时间 +3 小时' },
-        { id: 'region.logistics.raider_camp.combat', label: '战斗', detail: '清除流寇后继续前进' },
-      ]) }
-    }
-    if (b.kind === 'parking') {
-      if (state.expedition?.currentNode !== b.id) return log(state, '停车场还没有清出路线。', 'warning')
-      return { ...state, currentEvent: makeChoiceEvent('region.logistics.parking', '受伤司机', '一名司机被压在房车旁边。他手里攥着西部高能实验区的旧路线图。', [
-        { id: 'region.logistics.parking.rescue_driver', label: '救援司机', detail: '药品 -1，获得高能路线', disabled: state.resources.medicine < 1 },
-        { id: 'region.logistics.parking.water', label: '给司机净水', detail: '净水 -1，获得少量路线信息', disabled: state.resources.water < 1 },
-        { id: 'region.logistics.parking.abandon_driver', label: '放弃司机', detail: '保留时间，失去线索' },
-      ]) }
-    }
-    if (b.kind === 'exit') {
-      if (state.expedition?.currentNode !== b.id) return log(state, '撤离点还没有进入你的路线。', 'warning')
-      return { ...state, currentEvent: makeChoiceEvent('region.logistics.exit', '物流区撤离点', '房车已经到达撤离点。你可以现在返回地堡，也可以继续冒险，或者回到流寇营地寻找遗漏线索。', [
-        { id: 'region.logistics.exit.evacuate', label: '现在撤离', detail: '带着已取得的物资返回地堡' },
-        { id: 'region.logistics.exit.continue', label: '继续深入', detail: '回到停车场，时间和风险上升' },
-        { id: 'region.logistics.exit.return_raider_camp', label: '回到流寇营地', detail: '时间 +2 小时，检查遗漏线索' },
-      ]) }
-    }
+    if (b.kind === 'logistics') { if (state.expedition?.currentNode !== b.id) return log(state, '道路被障碍挡住，需要先从当前节点推进。', 'warning'); state.expedition!.currentNode = 'region.logistics.warehouse'; state = withClock(state, state.clock.absoluteMinutes + 8); return log(state, '你清理了收费站的可见障碍，仓库的轮廓出现在风雪中。', 'info') }
+    if (b.kind === 'warehouse') { if (state.expedition?.currentNode !== b.id || b.looted) return log(state, '仓库已经处理过，前往维修车间。', 'info'); return { ...state, currentEvent: makeChoiceEvent('warehouse.encounter', '物流仓库', '灰壳犬群在货架后低声喘息。仓库里有食物和燃料，但每多停留一分钟，声音都会传得更远。', [{ id: 'warehouse.stealth', label: '潜入搜刮', detail: '时间 +2 分钟，安全通过' }, { id: 'warehouse.light', label: '使用照明和火焰', detail: '燃料 -1，安全通过' }, { id: 'warehouse.combat', label: '战斗', detail: '弹药 -2～4，可能受伤' }, { id: 'warehouse.abandon', label: '放弃仓库', detail: '无收益，继续前进' }]) } }
+    if (b.kind === 'workshop') { if (state.expedition?.currentNode !== b.id) return log(state, '维修车间还在更深处。', 'warning'); return { ...state, currentEvent: makeChoiceEvent('workshop.encounter', '维修车间', '辐甲兽挡在车间电源旁。你可以绕过它，也可以冒险取得更多零件。', [{ id: 'workshop.stealth', label: '潜入拿走零件', detail: '取得基础房车零件' }, { id: 'workshop.detour', label: '绕路', detail: '寒冷 +1，放弃额外零件' }, { id: 'workshop.combat', label: '攻击弱点', detail: '击败辐甲兽后取得更多零件' }]) } }
+    if (b.kind === 'raider_camp') { if (state.expedition?.currentNode !== b.id) return log(state, '流寇营地还没有进入你的路线。', 'warning'); return { ...state, currentEvent: makeChoiceEvent('raider.encounter', '流寇营地', '三名流寇挡住了返回停车场的道路。他们已经看见你的房车。', [{ id: 'raider.negotiate', label: '交出食物谈判', detail: '食物 -4，安全通过' }, { id: 'raider.stealth', label: '潜入绕过', detail: '时间 +3 分钟，可能错过线索' }, { id: 'raider.combat', label: '战斗', detail: '弹药 -4～8，可能受伤' }]) } }
+    if (b.kind === 'parking') { if (state.expedition?.currentNode !== b.id) return log(state, '停车场还没有清出路线。', 'warning'); return { ...state, currentEvent: makeChoiceEvent('parking.driver', '受伤司机', '一名司机被压在房车旁边。他手里攥着西部高能实验区的旧路线图。', [{ id: 'driver.rescue', label: '救援司机', detail: '药品 -1，获得高能实验区路线' }, { id: 'driver.water', label: '给司机净水', detail: '净水 -1，获得少量路线信息' }, { id: 'driver.abandon', label: '放弃司机', detail: '保留时间，失去线索' }]) } }
+    if (b.kind === 'exit') return returnFromLogistics(state)
   }
   return state
 }
 
-export function stepSimulation(state: GameState, deltaMs: number): GameState {
+export function stepSimulation(state: DemoState, deltaMs: number): DemoState {
   if (state.paused || state.currentEvent || deltaMs <= 0) return state
   const safeDelta = Math.min(deltaMs, 250)
   const minutes = safeDelta / 1000 * state.clock.timeScale
@@ -808,7 +704,7 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
   return next
 }
 
-function updateEnemyAI(state: GameState, minutes: number): GameState {
+function updateEnemyAI(state: DemoState, minutes: number): DemoState {
   let next = { ...state, enemies: state.enemies.map(e => ({ ...e, attackCooldown: Math.max(0, e.attackCooldown - minutes) })) }
   next.enemies.forEach(enemy => {
     const d = distance(enemy.position, next.player.position)
@@ -827,39 +723,12 @@ function updateEnemyAI(state: GameState, minutes: number): GameState {
   return next
 }
 
-export function retreatAfterDefeat(state: GameState): GameState {
-  if (state.player.alive) return state
-  const next: GameState = {
-    ...state,
-    mode: 'district' as GameMode,
-    phase: 'return' as GamePhase,
-    buildings: districtBuildings.map(building => ({ ...building })),
-    enemies: [],
-    expedition: null,
-    party: [],
-    player: { ...state.player, alive: true, health: Math.max(1, Math.ceil(state.player.maxHealth * 0.25)), injury: clamp(state.player.injury + 1, 0, 3), position: { x: 835, y: 755 } },
-    characters: state.characters.map(character => character.id === 'sela' || character.joined ? { ...character, active: true, position: { x: 875, y: 755 } } : character),
-    paused: false,
-    pausedBy: null,
-    currentEvent: null,
-    flags: { ...state.flags, returnPending: true },
-    objective: '返回地堡查看资源和伤势',
-  }
-  return log(next, '远征失败，队伍撤回地堡安全点；本次远征携带物资已经丢失。', 'danger')
-}
-
-export function togglePause(state: GameState): GameState {
-  if (!state.player.alive) return state
-  return { ...state, paused: !state.paused, pausedBy: state.paused ? null : 'manual' }
-}
-export function setPausedBy(state: GameState, reason: Exclude<PauseReason, null>): GameState {
-  if (state.paused && state.pausedBy === 'manual') return state
-  return { ...state, paused: true, pausedBy: reason }
-}
-export function resumeFromPause(state: GameState, reason?: Exclude<PauseReason, null>): GameState {
+export function togglePause(state: DemoState): DemoState { return { ...state, paused: !state.paused, pausedBy: state.paused ? null : 'manual' } }
+export function setPausedBy(state: DemoState, reason: Exclude<PauseReason, null>): DemoState { return { ...state, paused: true, pausedBy: reason } }
+export function resumeFromPause(state: DemoState, reason?: Exclude<PauseReason, null>): DemoState {
   if (reason && state.pausedBy !== reason) return state
   return { ...state, paused: false, pausedBy: null }
 }
-export function resetGame(): GameState { return JSON.parse(JSON.stringify(initialGameState)) as GameState }
-export function formatGameTime(clock: GameState['clock']): string { const h = Math.floor(clock.minuteOfDay / 60).toString().padStart(2, '0'); const m = Math.floor(clock.minuteOfDay % 60).toString().padStart(2, '0'); return `第 ${clock.day} 天 · ${h}:${m}` }
+export function resetDemo(): DemoState { return JSON.parse(JSON.stringify(initialDemoState)) as DemoState }
+export function formatGameTime(clock: DemoState['clock']): string { const h = Math.floor(clock.minuteOfDay / 60).toString().padStart(2, '0'); const m = Math.floor(clock.minuteOfDay % 60).toString().padStart(2, '0'); return `第 ${clock.day} 天 · ${h}:${m}` }
 export function resourceLabel(id: ResourceId): string { return ({ food: '食物', water: '净水', fuel: '燃料', power: '电力', medicine: '药品', materials: '建材', ammunition: '弹药' })[id] }
