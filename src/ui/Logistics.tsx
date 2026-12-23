@@ -24,7 +24,7 @@ export default function LogisticsWorld({ snapshot:s }: { snapshot: WorldSnapshot
     })}
     {s.buildings.map(b=><group key={b.id} position={b.point}>
       {b.id==='region.logistics.warehouse' && s.cover.some(c=>c.id==='shed-'+b.id)&&<LoadingBay/>}
-      <Beacon name={(b.looted?'✓ ':'')+b.name} active={b.id===s.destination} exit={b.kind==='exit'}/>
+      <Beacon name={s.foes.length && b.kind!=='exit'?undefined:(b.looted?'✓ ':'')+b.name} active={b.id===s.destination} exit={b.kind==='exit'}/>
       {s.cover.some(c=>c.id==='shed-'+b.id) && <group position={[-1.75,0,-1.8]}>
         <Block at={[0,.48,0]} size={[2.12,.97,1.2]} color={b.looted?'#42505b':color}/>
         <Block at={[0,1.04,0]} size={[2.24,.15,1.26]} color="#bccecf"/>

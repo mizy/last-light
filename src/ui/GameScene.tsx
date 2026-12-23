@@ -8,6 +8,7 @@ import { loadSettings, saveSettings } from '../settings'
 import { ShelterPanel } from './ShelterPanel'
 import { SettingsPanel, EventPanel, DefeatPanel } from './Menus'
 import './GameScene.css'
+import { controls, foeMark } from './controls'
 import { useSound } from './Sound'
 const Stage=lazy(()=>import('./Stage'))
 class StageBoundary extends Component<{children:React.ReactNode;onFail:()=>void}> {
@@ -33,7 +34,15 @@ const team = (s: GameState) => ['主角', ...(s.mode !== 'district' ? s.party : 
   .filter(c => c.joined && c.alive && c.id===s.shelter.companion && s.shelter.order!=='return').map(c => c.name)].join('、')
 const historyHint='通关记录已保留，可在「读档」的往期通关槽查看'
 
+const touchLayout=matchMedia('(pointer:coarse),(max-width:760px)')
+
 export function GameScene() {
+  const [touch,setTouch]=useState(touchLayout.matches)
+  useEffect(()=>{
+    const change=()=>setTouch(touchLayout.matches)
+    touchLayout.addEventListener('change',change)
+    return ()=>touchLayout.removeEventListener('change',change)
+  },[])
   const [state, render] = useState(resetGame)
   const [playing, setPlaying] = useState(false)
   const [menu, setMenu] = useState<Menu>(null)
@@ -258,6 +267,10 @@ export function GameScene() {
   const escape=() => apply(fieldAction(latest.current,latest.current.field.task?'cancel':'escape'))
   const {finale}=state
   const fighting=!!expedition || finale.live
+  const candidate=nearby?.type==='enemy' && fighting ? snapshot.foes.find(e=>e.id===nearby.id) : null
+  const locked=snapshot.foes.find(e=>e.id===snapshot.target)
+  const eventVisible=playing && !menu && !unloaded && state.player.alive && !state.paused && !!state.currentEvent
+  const hint=(keys:string,label:string)=>touch?label:keys+' '+label
   const dark=snapshot.yard?.dark
   const exit=state.buildings.find(b=>b.kind==='exit')?.position
   const bearing=exit?Math.round(Math.atan2(exit.y-pos.y,exit.x-pos.x)*4/Math.PI):0
@@ -296,7 +309,7 @@ export function GameScene() {
         <header>
           <section className="objective">
             <div className="eyebrow">{formatGameTime(state.clock)}　/　{getLocation(state)}</div>
-            <strong>{roomHint(state)}{compass && <em> · {compass}</em>}</strong>
+            <strong>{controls(roomHint(state),touch)}{compass && <em> · {compass}</em>}</strong>
             <div className="readout"><output className="survey">东 {Math.round(pos.x)}　南 {Math.round(pos.y)}</output>　{weather(state)}　伤势 {state.player.injury}
               {silent?' · 音频不可用':!settings.volume?' · 静音':''}</div>
             <small>食物 {Math.round(inventory.food)}　水 {Math.round(inventory.water)}　药品 {inventory.medicine}　燃料 {Math.round(inventory.fuel)}　弹药 {inventory.ammunition}</small>
@@ -304,7 +317,7 @@ export function GameScene() {
           <nav>{state.flags.gateSealed && <button disabled={inCombat(state)} onClick={() => {keys.current.clear(); setMenu('ledger')}}>账本{state.settlement.population>state.settlement.capacity?' !':''}</button>}{state.mode === 'district' && !snapshot.yard && <button disabled={!!state.enemies.length || state.district.searchUntil !== null}
             onClick={() => { keys.current.clear(); setMenu('bag') }}>背包</button>}<button disabled={inCombat(state)} onClick={() => { pause(); setMenu('map') }}>地图</button><button onClick={pause}>暂停</button></nav>
         </header>
-        <div className="feedback" aria-live="polite">{state.eventLog[0]?.text}</div>
+        <div className="feedback" aria-live="polite">{controls(state.eventLog[0]?.text??'',touch)}</div>
         {fighting && <section className="squad">
           {expedition ? <div className="route-line"><b>{['→','↘','↓','↙','←','↖','↑','↗'][(bearing+8)%8]} 撤离</b>
             <span>负重 {payload(expedition).toFixed(1)}/{capacity(expedition.vehicle)} · 噪音 {field.noise}/3 · 寒冷 {Math.round(state.player.cold)}</span></div> :
@@ -314,22 +327,25 @@ export function GameScene() {
             {field.down>0?'　倒地 '+Math.ceil(field.down)+' 秒':field.companionDown>0?'　救援 '+Math.ceil(field.companionDown)+' 秒':''}
             {(state.enemies.length>0||field.breach>0) && <strong>　敌 × {state.enemies.length}</strong>}</div>
           <div className="commands">{ORDERS.map((order,i)=><button key={order} aria-pressed={state.shelter.order===order}
-            onClick={()=>apply(commandCompanion(latest.current,order))}>{['Z 跟随','C 守点','V 撤退'][i]}</button>)}</div>
+            onClick={()=>apply(commandCompanion(latest.current,order))}>{hint(['Z','C','V'][i],['跟随','守点','撤退'][i])}</button>)}</div>
           <div className="commands">
-            <button onClick={()=>apply(fieldAction(latest.current,'heal'))} disabled={!inventory.medicine||!!task}>1 包扎</button>
-            {field.companionDown>0?<button onClick={()=>apply(fieldAction(latest.current,'revive'))}>3 扶起</button>:
-              finale.live ? <button disabled>北 ↑ 内门</button> : <button disabled={!inventory.fuel||!state.enemies.some(e=>e.kind==='灰壳犬')} onClick={()=>apply(fieldAction(latest.current,'light'))}>2 强光</button>}
-            <button className="exit" onClick={escape}>{task?'X 取消':finale.live?'R 退守':'R 撤离'}</button>
+            <button onClick={()=>apply(fieldAction(latest.current,'heal'))} disabled={!inventory.medicine||!!task}>{hint('1','包扎')}</button>
+            {field.companionDown>0?<button onClick={()=>apply(fieldAction(latest.current,'revive'))}>{hint('3','扶起')}</button>:
+              finale.live ? <button disabled>北 ↑ 内门</button> : <button disabled={!inventory.fuel||!state.enemies.some(e=>e.kind==='灰壳犬')} onClick={()=>apply(fieldAction(latest.current,'light'))}>{hint('2','强光')}</button>}
+            <button className="exit" onClick={escape}>{task?hint('X','取消'):hint('R',finale.live?'退守':'撤离')}</button>
           </div>
           {field.breach>0 && <output>{expedition?.currentNode!=='region.logistics.warehouse'?'警戒追击':Math.hypot(pos.x-500,pos.y-220)<136?'卷门开启中':'回到卷门前'} · {Math.ceil(field.breach)} 秒</output>}
           {field.delay && <small>警戒封锁 · 下次绕路多用 2 小时</small>}
           {task && <output>{task.id==='station'?snapshot.yard?.target?.label:tasks[task.id]} · {task.left.toFixed(1)} 秒</output>}
-          {!inventory.ammunition && <small>无弹药 · J 近战</small>}
+          {!inventory.ammunition && <small>无弹药 · {hint('J','近战')}</small>}
         </section>}
         {storm && <div className="loss">{lossText(state)} <span>{snapshot.backupPower ? '应急供电' : '电网离线'}</span></div>}
         <div className="action">
-          {nearby && <button className="primary" onClick={act}><b>E　{nearby.label}</b><small>{nearby.detail}</small></button>}
-          {door && <button className="door" onClick={() => apply(interact(latest.current,'enter'))}>F　{door.label}</button>}
+          {candidate ? <button className="primary target-card" onClick={act} data-next={candidate.id}>
+            {locked && <b>已锁定 {foeMark(locked.id)} {locked.name} · {locked.health}</b>}
+            {locked?.id!==candidate.id && <span>{hint('E',locked?'切换至':'锁定')} {foeMark(candidate.id)} {candidate.name} · {candidate.health}</span>}
+          </button> : nearby && <button className="primary" onClick={act}><b>{hint('E',nearby.label)}</b><small>{controls(nearby.detail,touch)}</small></button>}
+          {door && <button className="door" onClick={() => apply(interact(latest.current,'enter'))}>{hint('F',door.label)}</button>}
           {extras.map(item => <button key={item.id} onClick={() => apply(interact(latest.current,item.id))}>{item.label} · {item.detail}</button>)}
         </div>
         <footer>
@@ -353,7 +369,7 @@ export function GameScene() {
           <button onClick={() => setMenu('settings')}>设置</button>
           <button onClick={toTitle}>返回标题</button>
         </section></div> :
-        state.currentEvent && <EventPanel state={state} onChoose={choose} />)}
+        state.currentEvent && <EventPanel state={state} onChoose={choose} status={status} touch={touch}/>)}
     </>}
     {menu === 'settings' && <SettingsPanel settings={settings} onClose={close} onChange={next => {
       setSettings(next)
@@ -374,7 +390,7 @@ export function GameScene() {
     {menu === 'map' && <StreetMap state={state} onClose={close} />}
     {(menu === 'load' || menu === 'save') && <SlotMenu saving={menu === 'save'} onClose={close} onLoad={load}
       onSave={(slot, confirmed) => { if (write(latest.current, slot, confirmed)) close() }} />}
-    {status && <div className="status" role="status">{status}</div>}
+    {status && !eventVisible && <div className="status" role="status">{status}</div>}
   </main>
 }
 
@@ -402,7 +418,7 @@ function SlotMenu({ saving, onClose, onLoad, onSave }: {
           <strong>{slots[slot] ?? (slot.startsWith('archiveOpen.')?'往期通关 · 开放':slot.startsWith('archiveClosed.')?'往期通关 · 封闭':'往期通关 · 观望')}</strong>
           {result.ok ? <>
             <small>{formatGameTime(result.state.clock)} · {getLocation(result.state)} · {team(result.state)}</small>
-            <small>{roomHint(result.state)}</small>
+            <small>{controls(roomHint(result.state),touchLayout.matches)}</small>
             <small>{new Date(result.savedAt).toLocaleString('zh-CN')} {result.migrated && ' · 可迁移旧档'}</small>
           </> : <small>{result.message}</small>}
         </button>
@@ -474,7 +490,7 @@ function StreetMap({ state, onClose }: { state: GameState; onClose: () => void }
       {goal && <circle cx={goal.x} cy={goal.y} r={room?17:44} fill="none" stroke="#ffc66a" strokeWidth={room?2:7}/>}
       <circle cx={state.player.position.x} cy={state.player.position.y} r={room?7:18} fill="#ffca76" stroke="#fff" strokeWidth="3"/>
     </svg>
-    <p>● 当前位置　○ 目标　{roomHint(state)}</p>
+    <p>● 当前位置　○ 目标　{controls(roomHint(state),touchLayout.matches)}</p>
     {city && <>
       <small>路牌与已知地点　◇ 已搜索　✓ 已拾取　{state.district.loss && '红色为雪障'}</small>
       <small>已备妥　{[ready.power && '供电',ready.water && '净水',ready.route && '通道',ready.broadcast && '广播',ready.aid && '急救',ready.stores && '仓储'].filter(Boolean).join(' · ') || '暂无'}</small>

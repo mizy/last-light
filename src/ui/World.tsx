@@ -2,8 +2,9 @@ import { Html } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useLayoutEffect } from 'react'
 import { projectMapPoint, type GameState, type Vec2, type WorldSnapshot } from '../domain'
+import { BattleLabels } from './BattleLabels'
 import { Halo, Block, Walker, Shadow, Suit } from './Forms'
-export function Beacon({name,active=false,exit=false}:{name:string;active?:boolean;exit?:boolean}) {
+export function Beacon({name,active=false,exit=false}:{name?:string;active?:boolean;exit?:boolean}) {
   const color=exit?'#53efbc':active?'#ffc363':'#7ca5b0'
   return <group>
     {[-1,1].map(i=><group key={i} position-x={i*1.22}>
@@ -13,7 +14,7 @@ export function Beacon({name,active=false,exit=false}:{name:string;active?:boole
     </group>)}
     <mesh rotation-x={-Math.PI/2} position-y={.03}><ringGeometry args={[1.19,1.22,32]}/><meshBasicMaterial color={color}/></mesh>
     {(active||exit) && <pointLight position={[1,1,0]} color={color} intensity={4} distance={3}/>}
-    <Html position={[0,1.76,-1.4]} center zIndexRange={[5,1]}><div className="world-label" style={{color}}>{name}</div></Html>
+    {name && <Html position={[0,1.76,-1.4]} center zIndexRange={[5,1]}><div className="world-label" style={{color}}>{name}</div></Html>}
   </group>
 }
 
@@ -26,8 +27,9 @@ function Beam({start,end,color,width}:{start:WorldSnapshot['player']['point'];en
 
 export function Encounter({snapshot:s}:{snapshot:WorldSnapshot}) {
   return <group>
-    {s.actors.map(actor=><Actor key={actor.id} {...actor}/>)}
-    {s.foes.map((e,i)=>{
+    {s.actors.map(actor=><Actor key={actor.id} {...actor} tracked={!!s.foes.length}/>)}
+    {!!s.foes.length && <BattleLabels snapshot={s}/>}
+    {s.foes.map(e=>{
       const point=projectMapPoint(e.position,s.mode,.1)
       const aim=e.aim&&projectMapPoint(e.aim,s.mode,.15)
       const beast=e.kind==='辐甲兽',human=e.kind==='流寇'
@@ -36,7 +38,7 @@ export function Encounter({snapshot:s}:{snapshot:WorldSnapshot}) {
       return <group key={e.id}>
         {aim && <>
           <Beam start={point} end={aim} color="#ff513d" width={beast?.5:.048}/>
-          <mesh position={aim} rotation-x={-Math.PI/2}><ringGeometry args={[.72,.82,32]}/><meshBasicMaterial color="#ff6041"/></mesh>
+          <mesh position={aim} rotation-x={-Math.PI/2}><ringGeometry args={[(human||beast) ? .72 : .77,.82,32]}/><meshBasicMaterial color="#ff6041"/></mesh>
         </>}
         <group position={point}>
           <group rotation-y={-Math.atan2(to[2]-point[2],to[0]-point[0])}>
@@ -63,7 +65,6 @@ export function Encounter({snapshot:s}:{snapshot:WorldSnapshot}) {
               </group>)}
             </group>}
           </group>
-          <Html position={[0,human||beast?1.58:1+i%2*.25,0]} center zIndexRange={[7,1]}><div className="foe-tag" style={{transform:Math.abs(point[0]-s.player.point[0])<.93?`translate(${point[0]<s.player.point[0]?-56:56}%, -35%)`:undefined}}>{s.target===e.id?'◎ ':''}{e.aim?'⚠ ':''}{e.name} {e.weak?'破甲':e.health}<i style={{width:e.health/e.maxHealth*100+'%'}}/></div></Html>
         </group>
       </group>
     })}
@@ -90,7 +91,7 @@ export function Player({ snapshot:s }: { snapshot:WorldSnapshot }) {
     <pointLight position-y={.9} color="#efbd73" intensity={1} distance={2} />
   </group>
 }
-export function Actor({ point, name, id, role, rescuing, health }: WorldSnapshot['actors'][number] & { rescuing?: boolean }) {
+export function Actor({ point, name, id, role, rescuing, health, tracked }: WorldSnapshot['actors'][number] & { rescuing?: boolean; tracked?:boolean }) {
   const porter = id === 'porter'
   if (name === '灰壳犬') return <group position={point}>
     <Block at={[0,.32,0]} size={[.68,.34,.39]} color="#4a5257" />
@@ -108,7 +109,7 @@ export function Actor({ point, name, id, role, rescuing, health }: WorldSnapshot
       <Block at={[-.18,.53,.16]} size={[.14,.19,.15]} color="#ffcd73" glow />
       <pointLight position={[-.21,.75,.24]} intensity={2.4} color="#ffce79" distance={2.1}/>
     </>}
-    {(id !== 'sela' || rescuing) && <Html position={[porter ? .85 : 0,1.3,0]} center zIndexRange={[6,1]}>
+    {!tracked && (id !== 'sela' || rescuing) && <Html position={[porter ? .85 : 0,1.3,0]} center zIndexRange={[6,1]}>
       <div className="world-label actor-label">{porter ? role : name}</div>
     </Html>}
   </group>

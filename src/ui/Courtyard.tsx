@@ -1,6 +1,17 @@
+import { Vector3, type Object3D, type Camera } from 'three'
 import { Html } from '@react-three/drei'
 import { WORLD_SCALE, projectDistrictPoint, type CrewId, type WorldSnapshot } from '../domain'
 import { Beacon, Block, Encounter, ModelFallback } from './World'
+// Reserve room below the radio message.
+const gatePosition=(live:boolean)=>(anchor:Object3D,camera:Camera,{width,height}:{width:number;height:number}):[number,number]=>{
+  const p=new Vector3().setFromMatrixPosition(anchor.matrixWorld).project(camera)
+  const x=(p.x+1)*width/2,y=(1-p.y)*height/2
+  if(width>530 || height<=530) return [x,y]
+  // Keep the retreat marker on the lintel, beside the squad panel and above the latch.
+  const besideOrders=live && y<330 && x>=0 && x<=width
+  return [besideOrders?width-76:x,Math.max(206,y)]
+}
+
 function Keeper({id}:{id:CrewId}) {
   const coat={sela:'#325678',eve:'#347369',lin_zhixia:'#e7dfd0',xu_xingyao:'#d68a3c'}[id]
   const scarf=id==='lin_zhixia'?'#4c8e88':id==='eve'?'#e6a052':id==='sela'?'#ba5842':'#334150'
@@ -59,7 +70,7 @@ export default function Courtyard({snapshot:s}:{snapshot:WorldSnapshot}) {
         <Block at={[6.8*side,1,5.4]} size={[.57,.14,11]} color="#bed2d9"/>
       </group>)}
       {lit && <pointLight position={[0,1.65,1.45]} color="#ffb365" intensity={11} distance={5}/>}
-      <Html position={[0,2.85,0]} center zIndexRange={[4,1]}><div className="world-label active">
+      <Html position={[0,2.85,0]} center calculatePosition={gatePosition(yard.live)} zIndexRange={[4,1]}><div className="world-label active gate-label">
         {yard.live?'北门 · 退守点':wide?'开放聚落 · 北门记录':yard.closed?'封闭地堡 · 北门记录':'北门记录'}
         {yard.damage>0?'　损伤 '+yard.damage+'%':''}
       </div></Html>

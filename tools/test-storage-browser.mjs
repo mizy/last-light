@@ -80,6 +80,9 @@ export async function storageRecovery({browser,url,open,click,shot,read,json,rec
     if(!quota) assert.deepEqual(JSON.parse(storage[history[0]]).state,completed.state)
     await shot(quota?'fallback-quota':'fallback-history')
     if(quota){
+      const gate=await page.locator('.gate-label').boundingBox()
+      const log=await page.locator('.feedback').boundingBox()
+      assert(gate && log && gate.y>=log.y+log.height,'The north gate must remain readable below the event banner')
       for(const landscape of [false,true]){
         if(landscape) await page.setViewportSize({width:844,height:390})
         const clear=await page.locator('.status').evaluate(el=>{

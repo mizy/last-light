@@ -193,8 +193,48 @@ footer span { color:var(--dim); }
 .commands [aria-pressed=true] { background:#70c6b4; color:#031821; }
 .commands .exit { border-color:#cfa672; color:var(--amber); }
 .struck { box-shadow:inset 0 0 70px #e05037a8; }
-.foe-tag { font-size:11px; font-weight:600; background:#341d22ed; padding:3px 6px; color:#ffe8d4; white-space:nowrap; pointer-events:none; }
-.foe-tag i { display:block; height:3px; background:#ff8066; }
+.battle-lines { position:absolute; inset:0; filter:drop-shadow(0 1px 1px #00151c); }
+.foe-tag,.ally-tag {
+  position:absolute; display:flex; align-items:center; justify-content:center; gap:5px;
+  color:#ffbaaa; background:#291c21f7; border:1px solid #b77367; border-radius:3px;
+  font:600 11px/1.2 system-ui; white-space:nowrap; pointer-events:none; font-variant-numeric:tabular-nums;
+}
+.ally-tag { color:#72f1d1; background:#082d31; border-color:currentColor; }
+.foe-tag b { color:inherit; font-family:ui-monospace,monospace; }
+.foe-tag i { position:absolute; height:2px; left:0; bottom:0; background:currentColor; }
+.foe-tag[data-warning=true] { background:#631d1a; border-color:#ff8066; color:#ffe6da; }
+.foe-tag strong { color:#ffdd80; font-size:13px; }
+.foe-tag[data-next=true] { outline:1px dashed #fbd68d; outline-offset:2px; }
+.foe-tag[data-locked=true] { color:#221b10; background:#ffda85; border-color:#fff0c9; outline:2px solid #563414; }
+.foe-tag[data-locked=true] strong { color:#a21a0c; }
+.action .target-card { display:grid; gap:3px; padding:9px 14px; font-variant-numeric:tabular-nums; }
+.target-card b+span { font-size:12px; font-weight:500; }
+.event-panel p { white-space: pre-line }
+.event-panel:has(.chapter-lines) { width:min(100%,610px) }
+.chapter-lines { display:grid; gap:4px; border-block:1px solid #4b696c; padding:10px 0; margin:4px 0 12px }
+.chapter-lines div { font-size:14px; color:#d7e6e1; line-height:1.6 }
+.chapter-lines div:first-child,.chapter-lines div:last-child { color:var(--amber) }
+.chapter-lines div:last-child { padding-top:6px }
+.event-heading { display:flex; align-items:center; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; }
+.event-heading .status {
+  position:static; transform:none; max-width:100%; background:none; padding:0; text-align:left;
+  font-size:12px; color:var(--dim); line-height:1.5;
+}
+@media(max-height:530px) {
+  .event-panel { padding:13px 20px; gap:6px; }
+  .event-panel h2 { font-size:19px; margin-bottom:0; }
+  .event-panel p { font-size:13px; margin-bottom:3px; }
+  .event-panel .event-choices { gap:5px; }
+  .event-panel .event-choices button { padding:7px 12px; }
+  .event-panel .event-choices small { margin-top:2px; }
+  .event-panel .chapter-lines { padding:6px 0; gap:2px; margin:0 0 3px; }
+  .event-panel .chapter-lines div { font-size:13px; }
+}
+@media(min-width:680px) and (max-height:530px) {
+  .event-panel[data-event="raid.small"],.event-panel[data-event="slice.summary"] { width:min(100%,720px); }
+  .event-panel[data-event="raid.small"] .event-choices { grid-template-columns:1fr 1fr; }
+  .event-panel[data-event="slice.summary"] .event-choices { grid-template-columns:1fr 1.45fr .85fr; }
+}
 @media(max-width:760px),(pointer:coarse) {
   .squad { padding:6px; font-size:11px; line-height:1.45; }
   .field .feedback { font-size:11px; padding:4px; }
@@ -207,20 +247,16 @@ footer span { color:var(--dim); }
   .commands button { padding:4px; min-height:32px; }
   .field .action { bottom:16px; }
 }
-.event-panel p { white-space: pre-line }
-.event-panel:has(.chapter-lines) { width:min(100%,610px) }
-.chapter-lines { display:grid; gap:4px; border-block:1px solid #4b696c; padding:10px 0; margin:4px 0 12px }
-.chapter-lines div { font-size:14px; color:#d7e6e1; line-height:1.6 }
-.chapter-lines div:first-child,.chapter-lines div:last-child { color:var(--amber) }
-.chapter-lines div:last-child { padding-top:6px }
 .epilogue footer nav,.epilogue .touch-actions button:nth-child(n+3) {display:none}
 .epilogue footer {justify-content:flex-start}
 /* Keep recovery messages clear of the touch pad and visit prompt. */
 @media (min-height:531px) and (max-width:760px),(min-height:531px) and (pointer:coarse) {
   .epilogue:not([hidden]) ~ .status { bottom:calc(162px + max(12px,env(safe-area-inset-bottom))); }
+  .field:not([hidden]) ~ .status,
   .epilogue:not([hidden]):has(.action button) ~ .status { bottom:254px; }
 }
 @media (max-height:530px) and (orientation:landscape) {
+  .field:not([hidden]) ~ .status { top:57px; bottom:auto; max-width:26%; padding:5px; }
   .epilogue:not([hidden]) ~ .status { bottom:84px; max-width:max(180px,calc(100% - 344px)); }
 }
 @media (min-width:1000px) and (pointer:fine) {
@@ -240,5 +276,4 @@ footer span { color:var(--dim); }
 
 @media(pointer:coarse),(max-width:760px) {
   .touch-actions button {font-size:13px;letter-spacing:0}
-  .foe-tag {font-size:10px;padding:2px 4px}
 }

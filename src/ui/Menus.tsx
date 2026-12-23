@@ -1,3 +1,4 @@
+import { controls } from './controls'
 import type { GameSettings } from '../settings'
 import { weather, type GameState, type ChoiceId } from '../domain'
 export function SettingsPanel({ settings, onChange, onClose }: { settings: GameSettings; onChange: (settings: GameSettings) => void; onClose: () => void }) {
@@ -11,10 +12,27 @@ export function SettingsPanel({ settings, onChange, onClose }: { settings: GameS
     <button className="settings-close"  onClick={onClose}>关闭</button></section></div>
 }
 
-export function EventPanel({ state, onChoose }: { state: GameState; onChoose: (choiceId: ChoiceId) => void }) {
+export function EventPanel({ state, onChoose, status, touch }: {
+  state: GameState; onChoose: (choiceId: ChoiceId) => void; status:string; touch:boolean
+}) {
   const event = state.currentEvent
   if (!event) return null
-  return <div className="event-backdrop"><section className="event-panel" role="dialog" aria-modal="true" aria-labelledby="event-title"><span className="hud-kicker">事件 · {event.speaker ?? '城区记录'}　{weather(state)}</span><h2 id="event-title">{event.title}</h2>{event.id==='slice.summary'?<div className="chapter-lines">{event.body.split('\n').map((line,i)=><div key={i}>{line}</div>)}</div>:<p>{event.body}</p>}<div className="event-choices">{event.choices.map(choice => <button key={choice.id} disabled={choice.disabled} onClick={() => onChoose(choice.id)}><strong>{choice.label}</strong><small>{choice.detail}</small></button>)}</div></section></div>
+  return <div className="event-backdrop">
+    <section className="event-panel" data-event={event.id} role="dialog" aria-modal="true" aria-labelledby="event-title">
+      <div className="event-heading">
+        <span className="hud-kicker">事件 · {event.speaker ?? '城区记录'}　{weather(state)}</span>
+        {status && <span className="status" role="status">{status}</span>}
+      </div>
+      <h2 id="event-title">{event.title}</h2>
+      {event.id==='slice.summary'?<div className="chapter-lines">
+        {event.body.split('\n').map((line,i)=><div key={i}>{line}</div>)}
+      </div>:<p>{controls(event.body,touch)}</p>}
+      <div className="event-choices">{event.choices.map(choice =>
+        <button key={choice.id} disabled={choice.disabled} onClick={() => onChoose(choice.id)}>
+          <strong>{choice.label}</strong><small>{controls(choice.detail,touch)}</small>
+        </button>)}</div>
+    </section>
+  </div>
 }
 
 export function DefeatPanel({ district, onLoad, onRetreat }: { district:boolean; onLoad: () => void; onRetreat: () => void }) {

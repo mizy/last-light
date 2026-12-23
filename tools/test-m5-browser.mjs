@@ -15,6 +15,21 @@ export async function finishChapter({page,route,x,y,action,photo,auto,click,read
   else assert(before.flags.eveRefused&&before.flags.relayOnline&&before.field.receipts[1].result==='败退')
   await action('进入 地堡')
   await click(/值守至第六天/)
+  const clearNotice=async()=>{
+    const notice=page.locator('.event-panel .status')
+    await notice.waitFor({timeout:2500})
+    assert(await notice.evaluate(el=>{
+      const save=el.getBoundingClientRect()
+      const panel=el.closest('.event-panel').getBoundingClientRect()
+      return save.top>=panel.top && save.right<=panel.right &&
+        [...document.querySelectorAll('.event-choices button,.chapter-lines div')].every(item=>{
+          const line=item.getBoundingClientRect()
+          return line.top>=save.bottom && line.bottom<=panel.bottom
+        })
+    }),'Read the complete result and choices immediately, while the save message is visible')
+    if(touch) assert.doesNotMatch(await page.locator('.event-panel').innerText(),/\b[ERJK]\b/)
+  }
+  await clearNotice()
   await photo('watch')
   const safe=await read('save')
   assert.equal(safe.state.currentEvent.id,'raid.small')
@@ -24,6 +39,13 @@ export async function finishChapter({page,route,x,y,action,photo,auto,click,read
   const inYard=page.locator('.squad')
   await inYard.waitFor()
   await photo('yard')
+  if(touch && page.viewportSize().width<=530){
+    const gate=await page.locator('.gate-label').boundingBox()
+    const commands=await inYard.boundingBox()
+    assert(gate && commands && gate.x+gate.width<=page.viewportSize().width &&
+      (gate.x>=commands.x+commands.width || gate.y>=commands.y+commands.height),
+      'The retreat marker must clear the squad controls')
+  }
   const atStation=async label=>{
     await action(label)
     await page.locator('.squad output').waitFor()
@@ -32,14 +54,17 @@ export async function finishChapter({page,route,x,y,action,photo,auto,click,read
   await y(832)
   if(plan==='defend') {
     await atStation('锁住横闩')
-    await click('X 取消')
+    await click(touch?'取消':'X 取消')
     await atStation('锁住横闩')
     const mid=await reload('sealed')
     assert.equal(mid.field.task.id,'station')
     assert(mid.finale.live && mid.finale.stage===0)
     await json('bar.json',mid)
     await wait('守在横闩')
-    await click('C 守点')
+    const aim=await page.locator('.objective').innerText()
+    assert.match(aim,touch?/近战 \/ 射击/:/J 近战 \/ K 射击/)
+    if(touch) assert.doesNotMatch(aim,/[JK]/)
+    await click(touch?'守点':'C 守点')
     await page.locator('.foe-tag').first().waitFor({timeout:38000})
     await photo('attack')
     const fight=await reload('sealed')
@@ -158,6 +183,7 @@ export async function finishChapter({page,route,x,y,action,photo,auto,click,read
   }
   await y(724)
   await action('查看第一章记录')
+  await clearNotice()
   await photo('summary')
   const report=await page.locator('.chapter-lines').innerText()
   assert(report.includes('第二幕') && report.includes(label))
