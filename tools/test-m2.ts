@@ -6,7 +6,7 @@ import {
   setPausedBy, startDisaster, stepSimulation, weather, type GameState, type Site,
 } from '../src/domain'
 import { readSlot, saveGame, SAVE_KEY, INTERRUPT_KEY, continueGame } from '../src/storage'
-import { evacuate, walk } from './night-route'
+import { evacuate, walk, meetEve } from './night-route'
 
 const db = new Map<string,string>()
 Object.defineProperty(globalThis,'window',{value:{localStorage:{
@@ -22,7 +22,7 @@ const raw = readFileSync('tools/fixtures/save-v2.json','utf8')
 db.set(SAVE_KEY,raw)
 const migrated = readSlot('primary')
 assert(migrated.ok && migrated.migrated)
-assert.equal(migrated.state.schemaVersion,3)
+assert.equal(migrated.state.schemaVersion,4)
 assert.equal(migrated.state.buildings.length,13)
 assert.equal(migrated.state.clock.absoluteMinutes,JSON.parse(raw).state.clock.absoluteMinutes)
 assert.deepEqual(migrated.state.reportStart,JSON.parse(raw).state.reportStart)
@@ -197,7 +197,7 @@ assert.equal(walk(place(retreated,1300,1071),-100,0).enemies.length,0)
 console.log('Persistence: v2 migration, night and sealed saves, malformed stages, fallback, district encounter, retreat once passed')
 
 const aid = chooseEvent(menu(dawn),'shelter1.check_radio')
-const crowded = chooseEvent(menu(aid),'eve.accept')
+const crowded = chooseEvent(meetEve(aid),'eve.accept')
 assert.equal(crowded.settlement.population,5)
 assert.equal(crowded.settlement.capacity,4)
 assert(getNearbyInteractions(crowded).some(a=>a.id==='camp'))

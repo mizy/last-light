@@ -1,3 +1,8 @@
+import {
+  initialShelter, shelterObjective, shiftEvent, crewEvent, careEvent, deskEvent, settleShift, arriveDecision,
+  recover, dutyDay, canDepart, atWard, arrivals, vanStatus, personVisible, crewName, remember, dawnReport,
+  addBed, dutyPosition, nextSupplyChange, runShelter, tend, type ShelterState,
+} from './shelter'
 import { initialDistrict, getCityActions, outdoorDoor, accessSite, isSite, roomName, roomDoor, stair, west, east, post, near,
   STATIONS, discoverRoads, preparationStatus, lossText, searchMinutes, cargoNames, snowBlock,
   type DistrictState, type Room, type Site, type CityAction, type CityInteraction, type Cargo } from './district'
@@ -88,6 +93,7 @@ export type GameState = {
   worldSeed: string
   phase: GamePhase
   prepDay: number
+  shelter: ShelterState
   district: DistrictState
   money: number
   bunkerUpgrades: Record<BunkerUpgradeId, boolean>
@@ -176,7 +182,7 @@ const resourceBlank = (): ResourceState => ({ food: 0, water: 0, fuel: 0, power:
 const supplies = { food: 60, water: 40, fuel: 20, power: 30, medicine: 8, materials: 20, ammunition: 18 }
 export const initialGameState: GameState = {
   schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, worldSeed: 'last-light-slice-001',
-  district: initialDistrict, phase: 'preparation', prepDay: -7, money: 40,
+  shelter: initialShelter, district: initialDistrict, phase: 'preparation', prepDay: -7, money: 40,
   bunkerUpgrades: { medical: false, workshop: false, water: false, gate: false }, pausedBy: null,
   clock: { absoluteMinutes: -7 * 1440 + 600, day: -7, minuteOfDay: 600, timeScale: 4 },
   mode: 'district', paused: false,
@@ -203,7 +209,7 @@ export const initialGameState: GameState = {
   currentEvent: null,
   eventLog: [{ id: 'start', text: '塞拉把维修记录摊在门前。西边的车库传来求救声。', time: -7 * 1440 + 600, kind: 'info' }],
   expedition: null,
-  vehicleHealth: 100,
+  vehicleHealth: 45,
   vehicleMaxHealth: 100,
   selectedTargetId: null,
   lastReportAt: -7 * 1440 + 360,
@@ -227,13 +233,6 @@ const updateBuilding = (state: GameState, id: string, update: Partial<BuildingSt
 const getCharacter = (state: GameState, id: string) => id === 'player' ? state.player : state.characters.find(c => c.id === id)
 const getBuilding = (state: GameState, id: string) => state.buildings.find(b => b.id === id)
 
-function objectiveAfterTown(state: GameState): string {
-  if (!state.flags.signal) return '前往咖啡厅寻找求救信号'
-  if (!state.flags.eveContact) return '前往医院或地堡处理伊芙的求救信号'
-  if (!state.flags.raidDone) return '在高速路检查站组织一次远征'
-  return '返回地堡查看高能实验区线索'
-}
-
 function makeChoiceEvent(id: EventId, title: string, body: string, choices: EventChoice[], speaker?: string): ActiveEvent { return { id, title, body, ...(speaker ? { speaker } : {}), choices } }
 
 function buildingNear(state: GameState, kind: BuildingState['kind'], radius = 82) { const b = state.buildings.find(x => x.kind === kind); return !!b && distance(state.player.position, b.position) < radius ? b : undefined }
@@ -255,6 +254,7 @@ export function isAtHome(state: GameState) {
 }
 
 export function getLocation(state: GameState) {
+  if (atWard(state)) return '地堡 · 医疗与值班室'
   if (state.district.room) return roomName(state.district.room)
   if (state.mode === 'district' && near(state.player.position, post,42)) return '商街值守点'
   return nearbyBuildings(state)[0]?.name ?? (state.mode === 'district' ? '住宅街区' : '东部物流区')
@@ -263,6 +263,11 @@ export function getLocation(state: GameState) {
 export type Interaction = CityInteraction | { id: string; label: string; detail: string; type: 'building' | 'character' | 'enemy' }
 export function getNearbyInteractions(state: GameState): Interaction[] {
   const city = getCityActions(state)
+  if (atWard(state) && state.district.searchUntil===null) {
+    const onDuty:Interaction[]=state.characters.filter(c=>c.active && c.alive && personVisible(state,c.id) &&
+      near(state.player.position,dutyPosition(state,c.id),48)).map(c=>({type:'character',id:c.id,label:`与 ${c.name} 交谈`,detail:c.role}))
+    return [...city,...onDuty]
+  }
   if (state.district.room || state.phase === 'disaster' || city.some(a => a.id === 'watch') ||
       (state.mode === 'district' && state.enemies.length)) return city
   const result: Interaction[] = []
@@ -271,12 +276,13 @@ export function getNearbyInteractions(state: GameState): Interaction[] {
     if (state.phase === 'preparation' && ['checkpoint','hospital','factory','cafe','supermarket'].includes(b.kind)) continue
     if (b.looted || (b.kind === 'garage' && b.repaired)) continue
     const label = b.kind === 'garage' ? '升起车库卷门' : b.kind === 'pharmacy' ? '取出止血包' : `进入 ${b.name}`
-    const detail = b.kind === 'garage' ? '10 分钟' : b.kind === 'pharmacy' ? '药品 +2 · 15 分钟' : b.name
+    const detail = b.kind==='bunker' && state.phase==='shelter' ? shelterObjective(state) : b.kind === 'garage' ? '10 分钟' : b.kind === 'pharmacy' ? '药品 +2 · 15 分钟' : b.name
     result.push({ id: b.id, label, detail, type: 'building' })
   }
   result.push(...city)
   const actors = state.mode === 'logistics' ? state.party : state.characters
   for (const c of actors) {
+    if (!personVisible(state,c.id)) continue
     if (state.phase === 'preparation' && ['eve','lin_zhixia','xu_xingyao','raider_scout'].includes(c.id)) continue
     if (!c.active || !c.alive || c.id === 'player' || distance(state.player.position, c.position) >= 60) continue
     if (c.id === 'porter') {
@@ -299,20 +305,23 @@ export function observeCharacter(state: GameState, characterId = 'player'): Char
 }
 
 function startEveEvent(state: GameState): GameState {
-  return { ...state, currentEvent: makeChoiceEvent('eve.contact', '白布来客', '伊芙扶着伤员停在医院外。她没有要求你相信她，只要求给伤员一晚时间。', [
-    { id: 'eve.accept', label: '接纳她们进入地堡', detail: '食物 -6，净水 -3，人口 +3，进入超容' },
-    { id: 'eve.limited_aid', label: '只提供有限援助', detail: '食物 -3，药品 -1，伊芙留在外围' },
+  return { ...state, currentEvent: makeChoiceEvent('eve.contact', '白布来客', `伊芙扶着周岚和陈川停在门外。“让他们在暖气旁过一晚就好。” 伤势 ${state.shelter.patients.map(p=>p.injury).join(' / ')} · 床位 ${state.settlement.population}/${state.settlement.capacity}。`, [
+    { id: 'eve.accept', label: '接纳她们进入地堡', detail: `食物 −6，净水 −3，人口 +3，士气 +${state.flags.prepFoodReady?6:4}，陈川缺床` + (state.resources.food<6 || state.resources.water<3 ? ' · 不足则用尽现有配给，额外士气 −6' : '') },
+    { id: 'eve.limited_aid', label: '只提供有限援助', detail: '食物 −3，药品 −1，信任 +5，车库暖棚', disabled: state.resources.food<3 || state.resources.medicine<1 },
     { id: 'eve.outside_shelter', label: '让她们留在外围', detail: '资源不变，信任 -2，伤员状态恶化' },
-    { id: 'eve.refuse', label: '拒绝，让她们离开', detail: '士气 -3，信任 -5，失去净水线' },
+    { id: 'eve.refuse', label: '拒绝，让她们离开', detail: '士气 -3，信任 -5，可自行调查河岸水站' },
   ], '伊芙') }
 }
 
 function startExpeditionEvent(state: GameState): GameState {
-  const canVehicle = state.flags.vehicleRepaired && state.resources.fuel >= 3
-  return { ...state, currentEvent: makeChoiceEvent('expedition.prepare', '准备远征', '地图桌上标出东部物流区。你可以现在出发，也可以改为徒步承担更高寒冷风险。', [
-    { id: 'expedition.prepare.logistics', label: canVehicle ? '驾驶房车出发' : '徒步出发', detail: canVehicle ? '燃料 -3，携带量更高' : '不消耗燃料，寒冷 +1，时间更长' },
-    { id: 'expedition.prepare.radio', label: canVehicle ? '用无线电确认徒步路线' : '用无线电确认路线后徒步', detail: '不消耗燃料，寒冷风险更高，但保留车辆' },
-    { id: 'expedition.prepare.rest', label: '留在地堡休息', detail: '世界继续运行 6 个游戏小时，伤势恢复' },
+  const van=vanStatus(state)
+  const prep=van.ready?'可乘车 · 载重 32':'仅徒步 · 载重 18'
+  const summary=`主角与${crewName(state,state.shelter.companion)} · 寒冷 ${Math.round(state.player.cold)}　房车${van.reason} · 耐久 ${state.vehicleHealth}/${state.vehicleMaxHealth} · 燃料 ${state.resources.fuel.toFixed(1)}。${prep}。沿东路到物流区撤离点返回。`
+  return { ...state, currentEvent: makeChoiceEvent('expedition.prepare', '准备远征', summary, [
+    { id: 'expedition.prepare.logistics', label: van.ready ? '驾驶房车出发' : '徒步出发', detail: van.ready ? '燃料 −3 · 15 分钟，携带量更高' : '无需燃料 · 60 分钟，低温风险较高' },
+    { id: 'expedition.prepare.radio', label: '确认徒步路线', detail: '徒步出发 · 60 分钟 · 载重 18，不消耗交通燃料' },
+    { id: 'expedition.prepare.rest', label: '在岗亭休息', detail: '经过 6 小时，恢复伤势' },
+    { id: 'shift.cancel', label: '返回街区', detail: '继续准备' },
   ], '塞拉') }
 }
 
@@ -387,9 +396,12 @@ function startShelterEvent(state: GameState): GameState {
   ]) }
 }
 
+function nextPatient(s:GameState) {
+  return s.flags.eveAccepted ? s.shelter.patients.findIndex(p=>p.injury>0 && p.treatedAt!==dutyDay(s)) : -1
+}
 function startReturnEvent(state: GameState): GameState {
   return { ...state, currentEvent: makeChoiceEvent('return.settlement', '远征返回结算', '带回来的物资已经放到地堡门口。你要先照顾伤员，还是先把这次路线记录整理出来？', [
-    { id: 'return1.treat_wounded', label: '治疗伤员', detail: '药品 -1，恢复一名伤员', disabled: state.resources.medicine < 1 },
+    { id: 'return1.treat_wounded', label: '治疗伤员', detail: '药品 −1，为堡内一名伤员换药', disabled: state.resources.medicine < 1 || nextPatient(state)<0 },
     { id: 'return1.store_resources', label: '清点并入库', detail: '士气 +1，补给进入地堡' },
     { id: 'return1.review_logs', label: '复盘远征日志', detail: '解锁高能实验区线索' },
   ]) }
@@ -402,7 +414,7 @@ function startUpgradeEvent(state: GameState): GameState {
     { id: 'upgrade.water', label: '升级净水站', detail: '建材 -8，电力 -1，每日净水产出提高', disabled: state.resources.materials < 8 || state.resources.power < 1 },
     { id: 'upgrade.gate', label: '升级防爆门', detail: '建材 -10，袭扰损失降低', disabled: state.resources.materials < 10 },
   ]
-  const choices = options.filter(choice => !choice.disabled)
+  const choices = options.filter(choice => !choice.disabled && !state.bunkerUpgrades[choice.id.slice(8) as BunkerUpgradeId])
   if (choices.length === 0) return log({ ...state, phase: 'raid', objective: '回到地堡入口处理即将到来的袭扰' }, '建材或电力不足，无法完成升级，直接准备应对袭扰。', 'warning')
   return { ...state, currentEvent: makeChoiceEvent('bunker.upgrade', '地堡升级', '物流区带回的材料只够完成一项基础升级。选择会改变下一次袭扰的风险。', choices) }
 }
@@ -448,7 +460,8 @@ function changeRoom(s: GameState, room: Room | null, position: Vec2): GameState 
   const explored = place && !s.explored.includes(place.id) ? [...s.explored, place.id] : s.explored
   const next = { ...s, explored, district: { ...s.district, room, searchUntil: null },
     player: { ...s.player, position: { ...position } } }
-  return updateCharacter(next, 'sela', { position: { x: position.x + 22, y: position.y + 13 } })
+  if(s.shelter.order!=='follow') return next
+  return updateCharacter(next, s.shelter.companion, { position: { x: position.x + 22, y: position.y + 13 } })
 }
 
 export function startDisaster(s: GameState): GameState {
@@ -508,7 +521,8 @@ function cityAction(s: GameState, id: CityAction): GameState {
     case 'enter': {
       const entry = accessSite(s)
       if (!entry || !isSite(entry.kind)) return s
-      return log(changeRoom(s, entry.kind, roomDoor), `${roomName(entry.kind)} · 从南门进入`)
+      const next=changeRoom(s, entry.kind, roomDoor)
+      return log(next, `${getLocation(next)} · 从南门进入`)
     }
     case 'leave': {
       const entry = s.buildings.find(b => b.kind === room)!
@@ -554,13 +568,13 @@ function cityAction(s: GameState, id: CityAction): GameState {
       const sealed: GameState = { ...s, phase:'shelter', objective:'前往地堡完成灾后结算',
         district:{ ...d, night:'sealed' }, flags:{ ...s.flags, gateSealed:true },
         settlement:{ ...s.settlement, security:clamp(s.settlement.security + (s.flags.prepGateReinforced ? 3 : -3)) } }
-      const home = changeRoom(sealed, null, {x:835,y:712})
+      const home = changeRoom(remember(sealed,'sela','从维护通道折返，与你一起封住内门。'), null, {x:835,y:712})
       const dawn = Math.max(1440 + 360, (s.clock.day + Number(s.clock.minuteOfDay >= 360))*1440 + 360)
       return log(advanceTime(home, dawn - s.clock.absoluteMinutes), `塞拉扶你进堡，内门已封。${lossText(home)}`, 'success')
     }
-    case 'camp':
-      return advanceTime(log({ ...s, flags:{ ...s.flags, camped:true }, settlement:{ ...s.settlement,
-        capacity:s.settlement.capacity+1, security:clamp(s.settlement.security-3) } }, '门厅增设临时床，通道更窄了。'),15)
+    case 'desk': return {...s,currentEvent:deskEvent(s)}
+    case 'care': return {...s,currentEvent:careEvent(s)}
+    case 'camp': return advanceTime(log(addBed(s),'门厅增设临时床，陈川有地方休息了。'),15)
     case 'retreat': return retreatDistrict(s)
   }
 }
@@ -576,7 +590,8 @@ export function manageCargo(s: GameState, command: CargoCommand, item: Cargo) {
       player.injury = Math.max(0,player.injury-1)
       player.health = Math.min(player.maxHealth, player.health+25)
     } else {
-      if (player.stamina >= 100) return s
+      const need=item==='food' ? s.shelter.needs.hunger : s.shelter.needs.thirst
+      if (player.stamina >= 100 && need<=0) return s
       player.stamina = clamp(player.stamina+(item === 'water' ? 20 : 35))
     }
     bag[item]--
@@ -593,7 +608,10 @@ export function manageCargo(s: GameState, command: CargoCommand, item: Cargo) {
     }
   }
   const district = { ...s.district, bag, medicineUsed:s.district.medicineUsed+Number(command === 'use' && item === 'medicine') }
-  return log({ ...s, player, resources, district }, `${{store:'入库',pack:'装包',use:'使用'}[command]} · ${cargoNames[item]}`)
+  const needs={...s.shelter.needs}
+  if (command==='use' && item==='food') needs.hunger=clamp(needs.hunger-45)
+  if (command==='use' && item==='water') needs.thirst=clamp(needs.thirst-50)
+  return log({ ...s, player, resources, district, shelter:{...s.shelter,needs} }, `${{store:'入库',pack:'装包',use:'使用'}[command]} · ${cargoNames[item]}`)
 }
 
 function tickDistrict(s: GameState) {
@@ -638,8 +656,8 @@ function completePreparationEvent(state: GameState, choiceId: ChoiceId): GameSta
   if (choiceId === 'prep3.prepare_medicine') { next.resources = { ...next.resources, medicine: next.resources.medicine - 2 }; next.flags = { ...next.flags, prepMedicineReady: true } }
   if (choiceId === 'prep3.prepare_food') { next.resources = { ...next.resources, food: next.resources.food - 6 }; next.flags = { ...next.flags, prepFoodReady: true } }
   if (choiceId === 'prep3.ignore_signal') next.flags = { ...next.flags, prepSignalIgnored: true }
-  if (choiceId === 'prep2.repair_vehicle') { next.resources = { ...next.resources, materials: next.resources.materials - 8 }; next.flags = { ...next.flags, vehicleRepaired: true } }
-  if (choiceId === 'prep2.dismantle_vehicle') { next.resources = { ...next.resources, materials: next.resources.materials + 4 }; next.flags = { ...next.flags, vehicleUnavailable: true } }
+  if (choiceId === 'prep2.repair_vehicle') { next.resources = { ...next.resources, materials: next.resources.materials - 8 }; next.flags = { ...next.flags, vehicleRepaired: true }; next.vehicleHealth=next.vehicleMaxHealth }
+  if (choiceId === 'prep2.dismantle_vehicle') { next.resources = { ...next.resources, materials: next.resources.materials + 4 }; next.flags = { ...next.flags, vehicleUnavailable: true }; next.vehicleHealth=0 }
   if (choiceId === 'prep2.defer_vehicle') next.flags = { ...next.flags, vehicleDeferred: true }
   if (choiceId === 'prep1.save_medicine') {
     next.flags = { ...next.flags, rescueKit:true }
@@ -655,13 +673,22 @@ function completePreparationEvent(state: GameState, choiceId: ChoiceId): GameSta
 function enterLogistics(state: GameState, vehicle: boolean): GameState {
   const carried = resourceBlank()
   const take = (key: ResourceId, amount: number) => { const actual = Math.min(state.resources[key], amount); carried[key] = actual; return actual }
-  take('materials', 3); take('fuel', state.resources.fuel >= (vehicle ? 4 : 1) ? 1 : 0); take('food', 4); take('water', 4); take('medicine', 1); take('ammunition', vehicle ? 2 : 4)
+  take('materials', vehicle?5:3)
+  take('fuel', vehicle ? Math.min(2,Math.max(0,state.resources.fuel-3)) : 1)
+  take('food', vehicle?6:4); take('water', vehicle?6:4)
+  take('medicine', vehicle?2:1); take('ammunition', vehicle?6:4)
   const resources = cloneResources(state.resources)
   RESOURCE_IDS.forEach(k => { resources[k] -= carried[k] })
-  if (vehicle) resources.fuel = Math.max(0, resources.fuel - 3)
+  if (vehicle) {
+    resources.fuel = Math.max(0, resources.fuel - 3)
+    state={...state,shelter:{...state.shelter,rates:{...state.shelter.rates,transit:state.shelter.rates.transit+3}}}
+  }
   const expedition: ExpeditionState = { vehicle, carried, loot: resourceBlank(), objectiveDone: false, driverRescued: false, currentNode: 'region.logistics.entrance', startedAt: state.clock.absoluteMinutes }
-  const expeditionMembers = state.characters.filter(c => c.joined && c.alive).map((c, index) => ({ ...c, active: true, position: { x: 90, y: 445 + index * 24 } }))
-  return log({ ...state, mode: 'logistics', phase: 'expedition', buildings: state.inactiveBuildings, inactiveBuildings: state.buildings, resources, expedition, enemies: [], objective: '进入物流区并穿过收费站，取得房车零件', currentEvent: null, player: { ...state.player, position: { x: 90, y: 420 } }, party: expeditionMembers, characters: state.characters.map(c => c.joined ? { ...c, active: true, position: { x: 90, y: 445 } } : c) }, vehicle ? '房车驶向东部物流区。' : '你们背着物资徒步进入物流区，寒冷开始上升。', 'info')
+  for (const who of ['lin_zhixia','xu_xingyao'] as const) {
+    if (!state.shelter.history[who].length) state=remember(state,who,'出发前未能会面，本次远征没有专业支援。')
+  }
+  const expeditionMembers = state.characters.filter(c => c.id===state.shelter.companion && c.joined && c.alive).map((c, index) => ({ ...c, active: true, position: { x: 90, y: 445 + index * 24 } }))
+  return log({ ...state, mode: 'logistics', phase: 'expedition', buildings: state.inactiveBuildings, inactiveBuildings: state.buildings, resources, expedition, enemies: [], objective: '进入物流区并穿过收费站，取得房车零件', currentEvent: null, player: { ...state.player, position: { x: 90, y: 420 } }, party: expeditionMembers, characters: state.characters.map(c => expeditionMembers.find(m=>m.id===c.id) ?? c), shelter:{...state.shelter,order:'follow'} }, vehicle ? '房车驶向东部物流区。' : '你们背着物资徒步进入物流区，寒冷开始上升。', 'info')
 }
 
 function returnFromLogistics(state: GameState): GameState {
@@ -687,6 +714,14 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
   let next: GameState = { ...state, currentEvent: null, expedition: state.expedition && {
     ...state.expedition, loot: { ...state.expedition.loot }, carried: { ...state.expedition.carried },
   } }
+  if (choiceId==='shift.cancel') return next
+  if (['shelter.shift','shelter.signal','shelter.desk','shelter.care','crew.lin','crew.xu'].includes(event.id)) {
+    const {state:changed,minutes,message}=settleShift(next,choiceId,event)
+    const timed=advanceTime(changed,minutes)
+    const rested=choiceId==='shift.wait'||choiceId==='shift.rest' ? recover(timed,minutes) : timed
+    const result=rested.phase==='shelter' ? {...rested,objective:shelterObjective(rested)} : rested
+    return result.lastReportAt!==next.lastReportAt ? result : log(result,message,'success')
+  }
   if (event.id.startsWith('prep.day') || event.id === 'prep.evening') {
     return completePreparationEvent(next, choiceId)
   } else if (event.id === 'disaster.day0') {
@@ -707,39 +742,22 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
       next.objective = '前往医院或地堡处理伊芙的求救信号'
     }
     next.phase = 'shelter'
-    next.objective = objectiveAfterTown(next)
+    next.objective = shelterObjective(next)
     return log(next, '灾后第一份地堡结算已经完成。', 'success')
   } else if (event.id === 'eve.contact') {
-    next = { ...next, flags: { ...next.flags, eveContact: true }, objective: '准备队伍和远征资源' }
-    if (choiceId === 'eve.accept') {
-      next.resources = { ...next.resources, food: Math.max(0, next.resources.food - 6), water: Math.max(0, next.resources.water - 3) }
-      next.settlement = { ...next.settlement, population: next.settlement.population + 3, morale: clamp(next.settlement.morale + 4) }
-      next.flags = { ...next.flags, ...next.flags, eveAccepted: true }
-      next.characters = next.characters.map(c => c.id === 'eve' ? { ...c, joined: true, active: true, position: { x: 790, y: 785 } } : c)
-      next = log(next, '伊芙和两名伤员进入地堡。人口 5 / 4，超容风险已生效。', 'warning')
-    } else if (choiceId === 'eve.limited_aid') {
-      next.resources = { ...next.resources, food: Math.max(0, next.resources.food - 3), medicine: Math.max(0, next.resources.medicine - 1) }
-      next.settlement = { ...next.settlement, trust: clamp(next.settlement.trust + 5) }
-      next.flags = { ...next.flags, eveAided: true }
-      next = log(next, '你把药品和食物交给伊芙，她留在外围继续照顾伤员。', 'success')
-    } else if (choiceId === 'eve.outside_shelter') {
-      next.settlement = { ...next.settlement, trust: clamp(next.settlement.trust - 2) }
-      next.flags = { ...next.flags, eveOutside: true }
-      next = log(next, '伊芙和伤员留在地堡外围，风雪让她们的状态开始恶化。', 'warning')
-    } else {
-      next.settlement = { ...next.settlement, trust: clamp(next.settlement.trust - 5), morale: clamp(next.settlement.morale - 3) }
-      next.flags = { ...next.flags, eveRefused: true }
-      next = log(next, '伊芙扶着伤员离开。无线电里的水站线索也随之中断。', 'warning')
-    }
-    next.objective = objectiveAfterTown(next)
+    next=arriveDecision(next,choiceId)
+    next.objective=shelterObjective(next)
+    const lines=next.shelter.history.eve
+    next=log(next,lines[lines.length-1],next.flags.eveRefused?'warning':'success')
   } else if (event.id === 'expedition.prepare') {
     if (choiceId === 'expedition.prepare.rest') {
-      next = advanceTime(next, 360)
+      next = recover(advanceTime(next, 360),360)
       next = updateCharacter(next, 'player', { injury: Math.max(0, next.player.injury - 1), health: Math.min(next.player.maxHealth, next.player.health + 20) })
       next.objective = '准备队伍和远征资源'
       next = log(next, '你在地堡休息了 6 个游戏小时，世界没有停下来。', 'info')
     } else {
-      next = enterLogistics(next, choiceId === 'expedition.prepare.logistics' && next.flags.vehicleRepaired && next.resources.fuel >= 3)
+      const driving=choiceId === 'expedition.prepare.logistics' && vanStatus(next).ready
+      next = advanceTime(enterLogistics(next,driving),driving ? 15 : 60)
     }
   } else if (event.id === 'region.logistics') {
     if (choiceId === 'region.logistics.tollgate.clear_road') {
@@ -800,8 +818,7 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
     return log(next, '你回到流寇营地，寻找被遗漏的路线记录。', 'info')
   } else if (event.id === 'return.settlement') {
     if (choiceId === 'return1.treat_wounded') {
-      next.resources = { ...next.resources, medicine: Math.max(0, next.resources.medicine - 1) }
-      next.characters = next.characters.map(character => character.id === 'eve' ? { ...character, injury: Math.max(0, character.injury - 1), health: Math.min(character.maxHealth, character.health + 15) } : character)
+      next=tend(next,nextPatient(next))
     } else if (choiceId === 'return1.store_resources') {
       next.settlement = { ...next.settlement, morale: clamp(next.settlement.morale + 1) }
     } else {
@@ -816,6 +833,7 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
     const upgrade = costs[choiceId]
     if (upgrade) {
       next.resources = { ...next.resources, materials: next.resources.materials - upgrade.materials, power: next.resources.power - upgrade.power }
+      next.shelter={...next.shelter,rates:{...next.shelter.rates,installation:next.shelter.rates.installation+upgrade.power}}
       const id = choiceId.replace('upgrade.', '') as BunkerUpgradeId
       next.bunkerUpgrades = { ...next.bunkerUpgrades, [id]: true }
     }
@@ -850,13 +868,44 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
   return next
 }
 
+// On load and on submit, a choice must still be offered by this place and duty shift.
+export function validShelterEvent(s:GameState):boolean {
+  const event=s.currentEvent
+  if(!event) return true
+  const check=(expected:ActiveEvent)=>event.id===expected.id && event.choices.length===expected.choices.length &&
+    expected.choices.every((c,i)=>c.id===event.choices[i].id && !!c.disabled===!!event.choices[i].disabled)
+  switch (event.id) {
+    case 'shelter.signal':
+    case 'shelter.shift':
+      return s.phase==='shelter' && s.flags.shelterSettled && !arrivals(s) && isAtHome(s) && check(shiftEvent(s))
+    case 'shelter.day1':
+      return s.phase==='shelter' && !s.flags.shelterSettled && isAtHome(s) && check(startShelterEvent(s).currentEvent!)
+    case 'eve.contact':
+      return arrivals(s) && s.flags.shelterSettled && check(startEveEvent(s).currentEvent!)
+    case 'expedition.prepare':
+      return canDepart(s) && check(startExpeditionEvent(s).currentEvent!)
+    case 'shelter.care':
+    case 'shelter.desk':
+      return atWard(s) && getCityActions(s).some(c=>'shelter.'+c.id===event.id) &&
+        check(event.id==='shelter.care'?careEvent(s):deskEvent(s))
+    case 'crew.lin':
+    case 'crew.xu': {
+      const lin=event.id==='crew.lin'
+      return s.phase==='shelter' && !(lin?s.flags.linDeclined||s.flags.linFound:s.flags.xuFound||s.flags.xuDeclined) &&
+        check(crewEvent(s,lin))
+    }
+    default:return true
+  }
+}
+
 export function chooseEvent(state: GameState, choiceId: ChoiceId): GameState {
   if (state.paused || !state.currentEvent) return state
+  if (!validShelterEvent(state)) return state
   const choice = state.currentEvent.choices.find(c => c.id === choiceId)
   if (!choice || choice.disabled) return state
   const next = completeEvent({ ...state, step: state.step + 1 }, state.currentEvent, choiceId)
   if (next.phase === 'summary' || next.currentEvent || next.enemies.length || next.clock.absoluteMinutes !== state.clock.absoluteMinutes ||
-      choiceId === 'prep.explore' || choiceId === 'prep.rest' || choiceId === 'disaster.enter_shelter') return next
+      choiceId === 'shift.cancel' || choiceId === 'prep.explore' || choiceId === 'prep.rest' || choiceId === 'disaster.enter_shelter') return next
   return advanceTime(next, 15)
 }
 
@@ -864,7 +913,8 @@ export function movePlayer(state: GameState, direction: Vec2, deltaMs: number, s
   if (state.paused || state.currentEvent || !state.player.alive) return state
   if (state.district.searchUntil !== null && (direction.x || direction.y)) return cityAction(state,'cancel')
   const d = normalize(direction)
-  const speed = sprint ? 150 : crouch ? 48 : 82
+  const strained=state.shelter.needs.stress>=85 || state.shelter.needs.hunger>=80 || state.shelter.needs.fatigue>=85 || state.shelter.needs.thirst>=80 || state.player.cold>=90
+  const speed = sprint && !strained ? 150 : crouch ? 48 : 82
   if (!Number.isFinite(deltaMs) || deltaMs <= 0) return state
   if (deltaMs > 100) {
     let moved = state
@@ -874,14 +924,15 @@ export function movePlayer(state: GameState, direction: Vec2, deltaMs: number, s
   const nextPos = add(state.player.position, scale(d, speed * deltaMs / 1000))
   const player = { ...state.player, position: resolvePlayerPosition(state, nextPos), stamina: clamp(state.player.stamina - (sprint ? 18 : -8) * deltaMs / 1000, 0, 100) }
   let next = { ...state, player, step: state.step + 1 }
-  if (state.district.room) return updateCharacter(next,'sela',{position:{x:player.position.x+24,y:player.position.y+14}})
+  if (state.district.room) return state.shelter.order!=='follow'?next:updateCharacter(next,state.shelter.companion,{position:{x:player.position.x+24,y:player.position.y+14}})
   if (state.mode === 'district') {
     next = discoverRoads(next)
     if (next.phase === 'shelter' && !next.flags.gridDog && near(player.position, {x:1180,y:1071},96)) {
       next = spawnEnemies({ ...next, flags:{ ...next.flags, gridDog:true } }, '灰壳犬', {x:1270,y:1070},1)
     }
   }
-  const followers = (state.mode === 'logistics' ? state.party : state.characters).filter(c => c.joined && c.alive && c.active && !(c.id === 'sela' && state.district.night === 'returning'))
+  const followers = (state.mode === 'logistics' ? state.party : state.characters).filter(c => c.joined && c.alive && c.active && c.id===state.shelter.companion &&
+    state.shelter.order==='follow' && !(c.id === 'sela' && state.district.night === 'returning'))
   if (followers.length) {
     const positions = [{ x: -34, y: 28 }, { x: 34, y: 28 }, { x: -42, y: -28 }, { x: 42, y: -28 }]
     const movedCharacters = next.characters.map(character => {
@@ -988,12 +1039,35 @@ function interactCharacter(state: GameState, id: string): GameState {
       id, { health: 75, injury: 0, role: '已包扎，等待回家' })
     return finishStreetAction(treated, 20, '包扎完成，药品 −1。沿坡道向南，再往东回家。')
   }
-  if (id === 'martha_cafe') return log({ ...state, flags: { ...state.flags, signal: true }, objective: '前往医院或地堡处理伊芙的求救信号' }, '玛莎把无线电音量调高：旧水站队正在向东移动。', 'success')
-  if (id === 'lin_zhixia') return log({ ...state, flags: { ...state.flags, linFound: true }, objective: state.flags.eveContact ? '准备队伍和远征资源' : state.objective, characters: state.characters.map(c => c.id === id ? { ...c, joined: true } : c) }, '林知夏愿意在地堡建立临时医疗点。', 'success')
-  if (id === 'xu_xingyao') return log({ ...state, flags: { ...state.flags, xuFound: true }, objective: '在高速路检查站组织一次远征' }, '许星遥指出房车还需要一块物流区零件。', 'success')
-  if (id === 'eve' && state.flags.shelterSettled && state.flags.signal && !state.flags.eveContact) return startEveEvent(state)
+  if (id === 'martha_cafe') {
+    const next={...state, flags:{...state.flags,signal:true}}
+    return log({...next,objective:next.phase==='shelter'?shelterObjective(next):next.objective},'玛莎把收音机调到了旧水站的频段。','success')
+  }
+  if (id==='lin_zhixia' || id==='xu_xingyao') return specialist(state,id==='lin_zhixia')
+  if (id==='eve') {
+    if (arrivals(state) && state.flags.shelterSettled) return startEveEvent(state)
+    if (state.flags.eveAided && !state.flags.eveClue) return log(remember({...state,flags:{...state.flags,eveClue:true}},'eve','在车库交给你净水旁路图。'),'伊芙：走河岸旁路，只要一份建材就能修泵。')
+    const line=state.flags.eveOutside?'伊芙：棚里没有暖气，伤员整夜都在发抖。':
+      state.flags.pumpRepaired?'伊芙：听，旁路有水声了。':'伊芙：水站的旁路还能用，我给你带路。'
+    return log(remember(state,'eve',line),line)
+  }
+  if (id === 'sela' && state.flags.gateSealed) {
+    const line=state.shelter.lastGuard!==null?'塞拉：我还能挡在你前面。先把药留给他们。':'塞拉：那晚我数了两次，少的人是你。现在换我守门。'
+    return log(remember(state,'sela',line),line)
+  }
   if (id === 'sela') return log(state, preparationStatus(state).route ? '塞拉：钥匙和绞盘都能开闸。要是走散了，就在药店门前敲铃。' : '塞拉：先查物业门禁，或者去车库检查房车。入夜前要有备用路线。', 'info')
   return log(state, `${getCharacter(state, id)?.name ?? '这个人'}没有新的回应。`)
+}
+
+function specialist(state:GameState,lin:boolean):GameState {
+  const f=state.flags
+  if (lin?f.linFound:f.xuFound) {
+    const message=lin ? state.shelter.patients.some(p=>p.treatedAt!==null) ? '林知夏：药已经起效，今天不用再换一遍。' : '林知夏：我在地堡巡床，一份药能多治一级伤势。'
+      : f.vehicleRepaired?'许星遥：发动机转起来了。出发记得带够三份燃料。':'许星遥：旧线束还在，修车可以省两份建材。'
+    return log(remember(state,lin?'lin_zhixia':'xu_xingyao',message),message)
+  }
+  if (state.phase!=='shelter' || (lin?f.linDeclined:f.xuDeclined)) return log(state,lin?'林知夏仍在急诊值守。':'许星遥仍在维修厂值守。')
+  return {...state,currentEvent:crewEvent(state,lin)}
 }
 
 function interactBuilding(state: GameState, b: BuildingState): GameState {
@@ -1010,29 +1084,30 @@ function interactBuilding(state: GameState, b: BuildingState): GameState {
     if (b.kind === 'bunker') {
       if (state.phase === 'preparation') return startPreparationEvent(state)
       if (state.phase === 'shelter' && !state.flags.shelterSettled) return startShelterEvent(state)
+      if (state.phase === 'shelter') {
+        if (arrivals(state)) return startEveEvent(state)
+        return {...state,currentEvent:shiftEvent(state)}
+      }
       if (state.phase === 'return' && state.flags.returnPending) return startReturnEvent(state)
       if (state.phase === 'upgrade') return startUpgradeEvent(state)
       if (state.phase === 'raid' && !state.flags.raidDone) return startRaidEvent(state)
       if (state.phase === 'act2' && !state.flags.act2ChoiceMade) return startAct2Event(state)
     }
-    if (b.kind === 'cafe') { const next = { ...state, flags: { ...state.flags, signal: true }, objective: '前往医院或地堡处理伊芙的求救信号' }; return log(next, '咖啡厅无线电捕捉到旧水站队的断续求救信号。', 'success') }
-    if (b.kind === 'hospital') { if (state.flags.shelterSettled && state.flags.signal && !state.flags.eveContact) return startEveEvent(state); const next = { ...state, flags: { ...state.flags, linFound: true }, characters: state.characters.map(c => c.id === 'lin_zhixia' ? { ...c, joined: true, active: true } : c) }; return log(next, '你在急诊入口找到林知夏，她开始清点药品。', 'success') }
-    if (b.kind === 'factory') {
-      if (state.flags.vehicleRepaired) return log(state, '房车已经修好，许星遥正在检查启动线路。', 'info')
-      if (state.resources.materials < 4) return log(state, '建材不足，至少需要 4 单位建材才能修复房车。', 'warning')
-      const next = { ...state, flags: { ...state.flags, xuFound: true, vehicleRepaired: true }, resources: { ...state.resources, materials: state.resources.materials - 4 }, characters: state.characters.map(c => c.id === 'xu_xingyao' ? { ...c, joined: true, active: true } : c), objective: '在高速路检查站组织一次远征' }; return log(next, '许星遥用 4 单位建材修好了房车的启动线路。', 'success')
+    if (b.kind === 'cafe') {
+      const next={...state,flags:{...state.flags,signal:true}}
+      return log({...next,objective:next.phase==='shelter'?shelterObjective(next):next.objective},'咖啡厅无线电捕捉到水站队的呼号。','success')
     }
+    if (b.kind==='hospital' || b.kind==='factory') return specialist(state,b.kind==='hospital')
     if (b.kind === 'gas') { if (b.looted) return log(state, '加油站已经被搜空，只剩冻住的油泵。', 'warning'); const next = updateBuilding({ ...state, resources: { ...state.resources, fuel: state.resources.fuel + 3 }, objective: state.objective }, b.id, { looted: true }); return log(next, '你从加油站的备用桶里找到燃料。', 'success') }
     if (b.kind === 'supermarket') { if (b.looted) return log(state, '超市货架已经空了。', 'warning'); const next = updateBuilding({ ...state, resources: { ...state.resources, food: state.resources.food + 6, water: state.resources.water + 3 }, objective: state.objective }, b.id, { looted: true }); return log(next, '你快速搜刮超市，带回食物和几箱净水。', 'success') }
     if (b.kind === 'checkpoint') {
       if (state.phase === 'preparation' || state.phase === 'disaster') return log(state, '先完成灾难前准备并进入灾后阶段，检查站才会开放远征。', 'warning')
       if (!state.flags.shelterSettled) return log(state, '先回地堡完成灾后结算。', 'warning')
-      if (!state.flags.eveContact && !state.flags.signal) return log(state, '检查站外的风雪遮住了东部公路，先去找无线电信号。', 'warning')
-      if (!state.flags.eveContact) return log(state, '先处理伊芙的求救信号，再组织远征。', 'warning')
-      if (state.phase !== 'shelter') return log(state, '本次远征已结束，回地堡继续。')
+      if (!state.flags.eveContact) return log(state,'先回地堡处理第三天的伤员。','warning')
+      if (!canDepart(state)) return log(state,'环线第四天 06:00 开放，可回地堡休息。','warning')
       return startExpeditionEvent(state)
     }
-    if (b.kind === 'bunker') { if (!state.flags.eveContact && state.flags.signal) return startEveEvent(state); return log(state, `地堡状态：人口 ${state.settlement.population} / ${state.settlement.capacity}，当前目标：${state.objective}`, 'info') }
+    if (b.kind === 'bunker') { return log(state, `地堡状态：人口 ${state.settlement.population} / ${state.settlement.capacity}，当前目标：${state.objective}`, 'info') }
   } else {
     if (b.kind === 'entrance') {
       if (state.expedition?.currentNode !== b.id) return log(state, '这里已经不是当前路线节点。', 'info')
@@ -1107,7 +1182,7 @@ function advanceTime(state: GameState, minutes: number): GameState {
   while (next.clock.absoluteMinutes < end && !next.paused && !next.currentEvent) {
     const { day, minuteOfDay: t, absoluteMinutes: now } = next.clock
     const boundary = day * 1440 + (t < 360 ? 360 : t < 1320 ? 1320 : 1440)
-    const until = Math.min(end, boundary, next.enemies.length ? now + 1 : Infinity)
+    const until = Math.min(end, boundary, now+nextSupplyChange(next), next.enemies.length ? now + 1 : Infinity)
     if (until <= now) break
     next = simulateInterval(next, until)
     if (next.phase === 'preparation' && next.clock.day > day) {
@@ -1115,6 +1190,12 @@ function advanceTime(state: GameState, minutes: number): GameState {
       next = { ...next, prepDay: next.clock.day, objective: preparationObjective(next) }
     }
     if (next.clock.minuteOfDay === 360 && next.lastReportAt < until) {
+      if (next.flags.disasterStarted) {
+        if(next.clock.day===0) continue
+        next=dawnReport(next)
+        next=log(next,next.shelter.reports[0].text)
+        continue
+      }
       const changes = (['food', 'water', 'power', 'medicine'] as const).map(key => {
         const amount = next.resources[key] - next.reportStart[key]
         return `${resourceLabel(key)} ${amount > 0 ? '+' : ''}${amount.toFixed(1)}`
@@ -1132,17 +1213,17 @@ function advanceTime(state: GameState, minutes: number): GameState {
 function simulateInterval(state: GameState, until: number): GameState {
   const minutes = until - state.clock.absoluteMinutes
   let next = withClock(state, until)
-  const populationPressure = Math.max(0, next.settlement.population - next.settlement.capacity)
-  const residents = next.settlement.population
-  const resources = cloneResources(next.resources)
-  resources.food = Math.max(0, resources.food - (residents + populationPressure) * minutes / 1440)
-  const production = next.flags.prepWaterRepaired || next.bunkerUpgrades.water ? 3 : 0
-  resources.water = Math.max(0, resources.water + (production - residents - populationPressure) * minutes / 1440)
-  resources.fuel = Math.max(0, resources.fuel - minutes / 1440)
-  resources.power += minutes * (next.flags.disasterStarted && !next.flags.gridOnline ? 0 : next.flags.prepGeneratorRepaired ? 8 : 6) / 1440
-  if (next.flags.xuFound) resources.power += minutes * 2 / 1440
-  if (next.flags.eveAccepted) next.settlement = { ...next.settlement, morale: clamp(next.settlement.morale - populationPressure * minutes / 1440), security: clamp(next.settlement.security - populationPressure * minutes / 1440) }
-  next = { ...next, resources, step: state.step + 1 }
+  if (state.flags.disasterStarted) next=withClock(runShelter(state,minutes),until)
+  else {
+    const resources=cloneResources(state.resources)
+    const dt=minutes/1440
+    resources.food=Math.max(0,resources.food-state.settlement.population*dt)
+    resources.water=Math.max(0,resources.water+((state.flags.prepWaterRepaired?3:0)-state.settlement.population)*dt)
+    resources.fuel=Math.max(0,resources.fuel-dt)
+    resources.power+=dt*(state.flags.prepGeneratorRepaired?8:6)
+    next={...next,resources}
+  }
+  next={...next,step:state.step+1}
   if (next.mode === 'logistics' && next.expedition) {
     const night = state.clock.minuteOfDay >= 1320 || state.clock.minuteOfDay < 360
     next = updateCharacter(next, 'player', { cold: clamp(next.player.cold + (night ? minutes / 80 : minutes / 180) + (!next.expedition.vehicle ? minutes / 120 : 0)), stamina: clamp(next.player.stamina + minutes * 0.15) })
@@ -1168,8 +1249,16 @@ function updateEnemyAI(state: GameState, minutes: number): GameState {
       const position = d > 34 ? add(enemy.position, scale(dir, enemy.speed * minutes / 60)) : enemy.position
       next.enemies = next.enemies.map(e => e.id === enemy.id ? { ...e, position, alert: 100 } : e)
       if (d < 34 && enemy.attackCooldown <= 0) {
+        const sela=next.characters.find(c=>c.id==='sela')
+        if (next.shelter.companion==='sela' && next.shelter.order!=='return' && sela?.active && sela.health>enemy.damage &&
+            distance(sela.position,next.player.position)<95 && next.shelter.lastGuard!==dutyDay(next)) {
+          next=updateCharacter(next,'sela',{health:sela.health-enemy.damage,injury:Math.min(3,sela.injury+1)})
+          next=remember({...next,shelter:{...next.shelter,lastGuard:dutyDay(next)}},'sela','替你挡住了一次袭击，自己受伤。')
+          next=log(next,'塞拉挡在你身前，承受了这次攻击。','warning')
+        } else {
         next = updateCharacter(next, 'player', { health: next.player.health - enemy.damage, injury: clamp(next.player.injury + 1, 0, 3) })
         next = log(next, `${enemy.name}攻击了主角。`, 'danger')
+        }
         next.enemies = next.enemies.map(e => e.id === enemy.id ? { ...e, attackCooldown: 2 } : e)
       }
     }

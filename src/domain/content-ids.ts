@@ -1,8 +1,9 @@
-export const SAVE_SCHEMA_VERSION = 3
-export const CONTENT_VERSION = '0.3.0'
+export const SAVE_SCHEMA_VERSION = 4
+export const CONTENT_VERSION = '0.4.0'
 
 export const SCENE_IDS = [
   'prep.evening', 'prep.day7', 'prep.day6', 'prep.day5', 'prep.day4', 'prep.day3', 'prep.day2', 'prep.day1',
+  'shelter.signal', 'shelter.shift', 'shelter.desk', 'shelter.care', 'crew.lin', 'crew.xu',
   'disaster.day0', 'shelter.day1', 'eve.contact', 'expedition.prepare', 'region.logistics',
   'return.settlement', 'bunker.upgrade', 'raid.small', 'act2.hook', 'slice.summary',
 ] as const
@@ -21,6 +22,10 @@ export const EVENT_CHOICE_IDS = [
   ...PREPARATION_CHOICE_IDS, 'prep.rest', 'prep.explore',
   'disaster.enter_shelter',
   'shelter1.repair_power', 'shelter1.check_radio', 'shelter1.organize_supplies',
+  'shift.wait', 'shift.rest', 'shift.cancel', 'signal.reply', 'signal.repair',
+  'signal.ignore', 'desk.power', 'desk.water', 'desk.medical', 'desk.repair',
+  'desk.eve', 'desk.sela',
+  'care.a', 'care.b', 'care.bed', 'crew.invite', 'crew.decline',
   'eve.accept', 'eve.limited_aid', 'eve.outside_shelter', 'eve.refuse',
   'expedition.prepare.logistics', 'expedition.prepare.radio', 'expedition.prepare.rest',
   'return1.treat_wounded', 'return1.store_resources', 'return1.review_logs',

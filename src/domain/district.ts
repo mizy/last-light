@@ -1,3 +1,4 @@
+import { atWard, canDepart, dutyDay } from './shelter'
 import type { BuildingState, GameState } from './game-state'
 import type { Vec2 } from './types'
 import { districtMap } from './district-map'
@@ -108,7 +109,7 @@ export function knownBuildings(s: GameState) {
 }
 
 export const cityActions = ['enter','leave','climb','downWest','downEast','search','cancel','take',
-  'watch','signal','descend','cross','seal','retreat','camp'] as const
+  'watch','signal','descend','cross','seal','retreat','camp','desk','care'] as const
 export type CityAction = typeof cityActions[number]
 export type CityInteraction = { type: 'city'; id: CityAction; label: string; detail: string }
 export function getCityActions(s: GameState): CityInteraction[] {
@@ -130,6 +131,11 @@ export function getCityActions(s: GameState): CityInteraction[] {
     if (near(p, west)) offer('downWest', room === 'bridge' ? '下楼回住宅' : '返回车库', '西侧楼梯')
     if (near(p, east)) offer('downEast', room === 'bridge' ? '下楼到物业' : '返回地堡', '东侧楼梯')
   } else if (room) {
+    if (atWard(s)) {
+      if (near(p,desk,64)) offer('desk','操作值班台','水电、医疗、房车与同行安排')
+      if (s.flags.eveAccepted && (near(p,{x:132,y:182},61) || near(p,{x:245,y:243},53)))
+        offer('care','查看床边记录','换药与安置')
+    }
     if (near(p, roomDoor)) offer('leave', '出门', '返回街道')
     if (near(p, stair) && ['tower','property','garage','bunker'].includes(room)) {
       offer('climb', room === 'tower' || room === 'property' ? '登上屋顶连桥' : '进入维护通道', '楼梯 · 3 分钟')
@@ -142,7 +148,7 @@ export function getCityActions(s: GameState): CityInteraction[] {
   } else {
     if (s.phase === 'preparation' && s.clock.day === -1 && near(p, post, 42)) offer('watch', '在商街守到午夜', '等候最后一班广播')
     const entry = accessSite(s)
-    if (entry && isSite(entry.kind)) offer('enter', `开门 · ${STATIONS[entry.kind].name}`, '进入室内')
+    if (entry && isSite(entry.kind)) offer('enter', `开门 · ${entry.kind==='bunker' && night==='sealed' ? '地堡医疗区' : STATIONS[entry.kind].name}`, '进入室内')
     if (s.settlement.population > s.settlement.capacity && near(p, { x:835, y:712 }, 55) && !s.flags.camped)
       offer('camp', '安置超容伤员', '临时铺位 +1 · 安全 −3')
   }
@@ -162,6 +168,7 @@ export function roomHint(s: GameState) {
   }
   if (room === 'bridge') return '向西下住宅，向东下物业'
   if (room === 'passage') return '西侧通车库，东侧通地堡'
+  if (atWard(s)) return s.flags.eveAccepted ? '北侧值班台 · 西侧照护伤员 · 南门返回' : '北侧检修设备和安排外勤 · 南门返回'
   if (!room) return s.objective
   const stairs = ['tower','property','garage','bunker'].includes(room) ? '　东侧楼梯' : ''
   const task = taken.includes(room) ? '物资已取走' : searched.includes(room) ? '北侧柜台拾取物资' : '向北调查 · '+STATIONS[room].work
@@ -181,6 +188,7 @@ export function districtGoal(s: GameState): Vec2 | undefined {
     return night === 'seal' ? desk : post
   }
   if (room === 'passage' || room === 'bridge') return
+  if (atWard(s)) return s.flags.eveAccepted && s.settlement.population>s.settlement.capacity ? {x:135,y:185} : desk
   if (room) return taken.includes(room) ? roomDoor : desk
   if (s.phase === 'preparation') {
     if (s.clock.day === -1 && (s.flags['prepared-1'] || s.flags.nightWatch)) return post
@@ -190,8 +198,8 @@ export function districtGoal(s: GameState): Vec2 | undefined {
       if (!s.flags.porterSaved) return {x:650, y:570}
     }
   } else if (s.phase === 'shelter' && s.flags.shelterSettled) {
-    if (!s.flags.signal) return {x:1190, y:536}
-    if (s.flags.eveContact) return {x:1525, y:181}
+    if (!s.flags.signal && dutyDay(s)<2 && !s.flags.eveContact) return {x:1190, y:536}
+    if (canDepart(s)) return {x:1525, y:181}
   }
   return {x:835,y:712}
 }

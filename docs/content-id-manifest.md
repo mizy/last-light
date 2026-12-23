@@ -1,9 +1,9 @@
-# 《雪停之前》首个可玩版本内容 ID 清单 v0.3.0
+# 《雪停之前》首个可玩版本内容 ID 清单 v0.4.0
 
 ## 1. 版本
 
 ```text
-contentVersion: 0.3.0
+contentVersion: 0.4.0
 ```
 
 本清单用于冻结首个可玩版本的内容标识。文案和数值可以调整，已发布 ID 的含义不能改变。
@@ -21,6 +21,12 @@ prep.day2
 prep.day1
 disaster.day0
 shelter.day1
+shelter.signal
+shelter.shift
+shelter.desk
+shelter.care
+crew.lin
+crew.xu
 eve.contact
 expedition.prepare
 region.logistics
@@ -74,6 +80,23 @@ disaster.enter_shelter
 shelter1.repair_power
 shelter1.check_radio
 shelter1.organize_supplies
+shift.wait
+shift.rest
+shift.cancel
+signal.reply
+signal.repair
+signal.ignore
+desk.power
+desk.water
+desk.medical
+desk.repair
+desk.eve
+desk.sela
+care.a
+care.b
+care.bed
+crew.invite
+crew.decline
 eve.accept
 eve.limited_aid
 eve.outside_shelter
@@ -190,13 +213,13 @@ region.high_energy_facility
 ```
 技术兼容映射保留旧版本的 `settlement.*` 前缀。新内容、存档和日志统一使用 `district.*`，迁移层负责把旧地点 ID 解析到新的城市小区地点。
 
-### 6.1 M2 城区
+### 6.1 M2 城区和 M3 地堡
 
 地点清单也包含后续预留项。当前可进入的十二处由 `STATIONS` 登记，另有加油站室外油桶。室内以建筑 kind 标识，`bridge` 为屋顶，`passage` 为 B1。下列是交互命令和存档阶段，沿用 `disaster.enter_shelter` 确认收到塞拉的无线电，需另行走完救援与封门。
 
 ```text
 sites bunker garage tower property cafe supermarket pharmacy hospital factory substation water checkpoint
-actions enter leave climb downWest downEast search cancel take watch signal descend cross seal retreat camp
+actions enter leave climb downWest downEast search cancel take watch signal descend cross seal retreat camp desk care
 night before outside returning escort passage seal sealed
 ```
 
@@ -294,3 +317,15 @@ flag.slice.completed
 | 远征节点 | `id`、`regionId`、`actions`、`risk`、`exitRoutes` |
 
 没有映射记录的 ID 只能视为已登记，不能视为已完成内容定义。
+
+## 13. v0.4.0 地堡事件
+
+`src/domain/index.ts` 导出的 `interact` 提供场景，`chooseEvent` 检查当前选项，`validShelterEvent` 在恢复和提交时复验。除首日结算及伊芙到访外，新增菜单均可用 `shift.cancel` 退出且不推进时间。每项选择返回新状态，结算或交班写入日志，UI 在状态变更后按安全性保存。
+
+| 场景 | 入口与条件 | 选择与结果 | 后续 |
+| --- | --- | --- | --- |
+| `shelter.signal` | 第二班，已完成首次结算、尚未回复 | `signal.reply` 备水和增加信任，`signal.repair` 按车况和建材检修，`signal.ignore` 不回应 | 记录回应，第三班生成两位伤员 |
+| `shelter.shift` | 地堡入口，当前没有待处理的呼号或伤员决定 | `shift.wait` 等到下次 06:00，`shift.rest` 休息六小时 | 结算库存、伤势与日报 |
+| `crew.lin`、`crew.xu` | 灾后经营期在医院、维修厂或相应角色旁首次会面 | `crew.invite` 协助交班，`crew.decline` 留守原岗位 | 记录原因，加入者在地堡值班 |
+| `shelter.care` | 接纳后靠近病床 | `care.bed` 安置缺床者，`care.a`、`care.b` 按具名伤势与本班用药换药 | 回到病床，更新灯和床位 |
+| `shelter.desk` | 封门后在堡内北侧工作台 | `desk.power`、`desk.water`、`desk.medical`、`desk.repair` 查材料、工作状态与车况，`desk.sela`、`desk.eve` 需已接纳 | 回到值班台，更新供电、设施或外勤人员 |

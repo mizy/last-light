@@ -1,4 +1,5 @@
 import {
+  CREW, REPLIES, ORDERS, dutyDay, migrateShelter, arrivals, validShelterEvent,
   NIGHT_STAGES, CARGO, districtMap, isSite, roomBounds, isUnsafe, startDisaster, near, desk,
   BUNKER_UPGRADE_IDS,
   BUILDING_KINDS,
@@ -214,9 +215,34 @@ function validDistrict(s: GameState) {
   return d.room === (d.night === 'passage' ? 'passage' : d.night === 'seal' ? 'bunker' : null)
 }
 
+function validShelter(s:GameState) {
+  const h=s.shelter, day=dutyDay(s), f=s.flags
+  const nonnegative=(v:unknown)=>isFiniteNumber(v) && v>=0
+  const flows=(r:unknown)=>isRecord(r) && Object.keys(initialGameState.shelter.rates).every(k=>nonnegative(r[k]))
+  if(!h || !isOneOf(h.response,REPLIES) || !isOneOf(h.order,ORDERS) || !isOneOf(h.companion,['sela','eve']) ||
+    !flows(h.rates) || !h.needs || ![h.needs.hunger,h.needs.thirst,h.needs.fatigue,h.needs.stress].every(v=>nonnegative(v)&&v<=100) ||
+    !h.history || !CREW.every(id=>Array.isArray(h.history[id]) && h.history[id].every(isString)) ||
+    !(h.lastGuard===null || (Number.isInteger(h.lastGuard) && h.lastGuard<=day))) return false
+  if(!Array.isArray(h.reports) || h.reports.length>7 || !h.reports.every((r,i)=>flows(r) && isString(r.text) &&
+    nonnegative(r.medicine) && Number.isInteger(r.day) && r.day<=day && (!i || r.day<h.reports[i-1].day) &&
+    Array.isArray(r.notes) && r.notes.every(isString))) return false
+  if(!Array.isArray(h.patients) || h.patients.length!==((f.eveContact || arrivals(s))?2:0) ||
+    !h.patients.every(p=>p && Number.isInteger(p.injury) && p.injury>=0 && p.injury<=3 &&
+      (p.treatedAt===null || (Number.isInteger(p.treatedAt) && p.treatedAt<=day)))) return false
+  if([f.eveAccepted,f.eveRefused,f.eveAided,f.eveOutside].filter(Boolean).length!==Number(!!f.eveContact) ||
+    (f.eveContact && !f.shelterSettled) || (h.companion==='eve' && !f.eveAccepted) ||
+    (f.camped && (!f.eveAccepted || s.settlement.capacity<5)) ||
+    (f.eveAccepted && s.settlement.population<5) || (f.linFound && f.linDeclined) || (f.xuFound && f.xuDeclined) ||
+    s.party.length>1 || s.party.some(c=>c.id!==h.companion)) return false
+  for (const [id,joined] of [['eve',f.eveAccepted],['lin_zhixia',f.linFound],['xu_xingyao',f.xuFound]] as const) {
+    if (s.characters.find(c=>c.id===id)?.joined!==!!joined) return false
+  }
+  return validShelterEvent(s)
+}
+
 function validWorld(s: GameState) {
   if (!Object.keys(initialGameState).every(key => Object.prototype.hasOwnProperty.call(s, key))) return false
-  if (!validDistrict(s) || !isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
+  if (!validShelter(s) || !validDistrict(s) || !isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
       !Array.isArray(s.inactiveBuildings) || !s.inactiveBuildings.every(isBuildingState)) return false
   if (!Object.keys(initialGameState.flags).every(key => typeof s.flags[key] === 'boolean')) return false
   const { absoluteMinutes, day, minuteOfDay, timeScale } = s.clock
@@ -261,7 +287,7 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     if (version > SAVE_SCHEMA_VERSION || (isRecord(state) && isFiniteNumber(state.schemaVersion) && state.schemaVersion > SAVE_SCHEMA_VERSION))
       return failure('future', '存档版本更高，已保留原档')
     const versions = [data.contentVersion, isRecord(state) ? state.contentVersion : undefined]
-    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0'))
+    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0' && v !== '0.3.0'))
       return failure('future', '未知内容版本，已保留原档')
     if (!isFiniteNumber(data.savedAt) || !hasStateShape(state) ||
         versions.some(v => v !== undefined && !isString(v)) ||
@@ -269,7 +295,7 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     if (version === 1 && (!state.buildings.length || !state.characters.length || !state.phase || !state.flags)) return invalid
     if (version === 2) {
       if (state.schemaVersion !== 2 || data.worldSeed !== state.worldSeed || versions.some(v => v !== '0.2.0') ||
-          !Object.keys(initialGameState).every(k => k === 'district' || Object.hasOwnProperty.call(state,k)) ||
+          !Object.keys(initialGameState).every(k => k === 'district' || k === 'shelter' || Object.hasOwnProperty.call(state,k)) ||
           !Array.isArray(state.inactiveBuildings) || !state.inactiveBuildings.every(isBuildingState)) return invalid
       const active = state.mode === 'district'
       const city = active ? state.buildings : state.inactiveBuildings
@@ -279,7 +305,12 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
         !initialGameState.inactiveBuildings.every(b => region.some(old => old.id === b.id && old.kind === b.kind))) return invalid
     }
     if (!legacy && (versions.some(v => v !== CONTENT_VERSION) || data.worldSeed !== state.worldSeed)) return corrupt
-    const world = legacy ? migrateLegacy(state) : state
+    if (version===3 && (state.schemaVersion!==3 || versions.some(v=>v!=='0.3.0') || data.worldSeed!==state.worldSeed ||
+        !Object.keys(initialGameState).every(k=>k==='shelter' || Object.hasOwnProperty.call(state,k)) ||
+        !validDistrict(state))) return invalid
+    const world=legacy ? migrateShelter(version===3
+      ? {...state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION}
+      : migrateLegacy(state)) : state
     if (!validWorld(world)) return invalid
     const message = [source === 'interrupt' ? '已恢复中断快照' : source === 'backup' ? '已从备份恢复' : '已读取存档',
       legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', getLocation(world)].filter(Boolean).join(' · ')

@@ -18,3 +18,12 @@ export function evacuate(s: GameState) {
   s = interact(walk(s,300,0),'cross')
   return interact(walk(s,0,-220),'seal')
 }
+
+export function waitDawn(s:GameState) {
+  return chooseEvent(interact(s,'district.bunker'),'shift.wait')
+}
+export function meetEve(s:GameState) {
+  const second=waitDawn(s)
+  const respond=chooseEvent(interact(second,'district.bunker'),'signal.reply')
+  return interact(waitDawn(respond),'district.bunker')
+}

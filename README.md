@@ -24,8 +24,8 @@ pnpm dev
 - 领域动作的输入是 `GameState` 与原子动作参数，输出是新的 `GameState`。`GameState` 保存 `schemaVersion`、`contentVersion`、`worldSeed` 和完整世界状态。`movePlayer`、`interact`、`stepSimulation`、`togglePause` 和 `chooseEvent` 都是纯状态变换，副作用由调用方管理。
 - `src/domain/district-collision.ts` 提供 `getMapBounds(mode)` 和 `resolvePlayerPosition`。边界协议随 `district` 或 `logistics` 模式变化，建筑碰撞只作用于 `district` 模式，移动失败时保留上一位置。
 - 地图定义道路、地块与环境物件。`WorldSnapshot` 额外投影卷门、药柜和地堡灯的状态。渲染器只读。
-- `src/domain/world-projection.ts` 接收 `GameState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。室外按阶段投影出场人物，室内投影塞拉，物流区投影队伍。两区均显示当前敌人。它只负责像素坐标到世界坐标的投影，不改变领域状态。
-- `src/content/index.ts` 是内容 ID 的公开入口，再导出 `src/domain/content-ids.ts` 的协议常量与类型。`pnpm content:check` 会校验文档清单、内容登记和领域/UI 运行时 ID，M1 覆盖 100 个流程 ID。
+- `src/domain/world-projection.ts` 接收 `GameState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。室外按阶段投影出场人物，地堡按值班时间投影岗位和伤员，其余室内按指令显示同行人，物流区投影队伍。两区均显示当前敌人。它只负责像素坐标到世界坐标的投影，不改变领域状态。
+- `src/content/index.ts` 是内容 ID 的公开入口，再导出 `src/domain/content-ids.ts` 的协议常量与类型。`pnpm content:check` 会校验文档清单、内容登记和领域/UI 运行时 ID，M3 覆盖 123 个流程 ID。
 - `src/storage/index.ts` 是版本化存档的公开入口，负责 envelope、主存档、备份恢复、完整字段形状校验和损坏结果；拒绝高于当前 schema 的未知版本。`src/settings/index.ts` 负责可访问性设置的读取和保存，保存失败由 UI 提示降级。
 - `src/assets/index.ts` 是角色资产的公开入口，`src/assets/manifest.ts` 负责运行时 assetId、URL 和降级状态，`pnpm assets:check` 通过公开入口核对它与公开 manifest。
 - `WorldSnapshot.mode` 区分城区和物流区投影，物流区使用独立地图尺寸和道路数据，渲染器不复用城区地块。
@@ -33,7 +33,7 @@ pnpm dev
 - `src/ui/GameScene.tsx` 是唯一运行时场景入口，负责基于 Canvas/WebGL 的 React Three Fiber 场景渲染。
 - `docs` 记录美术、机制、资产管线和后续验收标准。
 
-## 第一章 M1–M2
+## 第一章 M1–M3
 
 从标题确认新游戏，E 查看地堡维修记录。向西走到车库坡道，向北升卷门、穿过车库，在商街药店取药。原路返回包扎值守员，向南出车库，再往东回家。按 M 查看已知地点，Esc 暂停、存读档或返回标题。触屏按住方向，点 E 或场景动作。地堡可继续探索或明确休息。按天开放的安排只能领一次。
 
@@ -41,10 +41,15 @@ pnpm dev
 
 第 -1 天接下夜班，去药店南侧斑马线值守。也能自由行动到午夜。停电后敲响警铃，等塞拉从车库折返，向南下坡道，沿 B1 向东开闸，到地堡北侧控制台封门。雪障封住商街东口，可从西面绕行。备用回路、净水、门禁、广播、医药和仓储影响夜间损失或救援耗时。
 
+封门后在地堡门口按 E 处理首日事务、收听次日广播、接应第三天的来客，也可主动休息到 06:00。F 入堡，北侧值班台检修、提前投入医疗或更换外勤人员，西侧床边安置、换药。靠近值班者交谈，医院和维修厂可邀请轮班。按 L 或点账本可查收支、床位、人员经历、设施与生存状态。在街区可命令同行者跟随、守点或撤回。处理来客后第四天 06:00 起可在环线检查站徒步出发。房车要修好且至少有 3 份燃料，车库可查看车况。
+
 ### 运行时约定
 
 - UI 经 `src/domain/index.ts` 调用 `stepSimulation(state, elapsedMs)`、`interact(state, targetId)`、`chooseEvent(state, choiceId)`。纯函数返回新状态，暂停、过期选择或不可用操作保留状态或给出日志。绝对分钟派生日期。实时、行动和等待共用结算，遇灾难事件停下。地图、HUD 和存档共用 `knownBuildings`、`getNearbyInteractions`、`districtGoal`、`getLocation` 与 `roomHint`。`buildings` 随当前区域切换，离开时与 `inactiveBuildings` 交换。低温、伤势与携带物随队保存。
 - `GameState.district` 持有当前楼层、已调查/取空地点、搜索截止分钟、背包、经过的道路、折返阶段、信号时间、损失与当日治疗用药。`interact(s, 'enter')` 在当前南门进入，`interact(s, 'search')` 仅在柜台启动，`interact(s, 'cancel')` 可撤销。无目标 ID 时 E 使用开门以外的首个可用动作。`manageCargo(s, 'store', 'water')` 一次存入全部背包水，`pack` 和 `use` 每次一份，条件不足返回原状态。`stepSimulation` 在绝对时钟上完成调查并驱动塞拉折返。`WorldSnapshot` 给出局部坐标、柜台、灯光与救援事实，场景和碰撞读取相同室内障碍和雪障。内容公开入口同步导出 `STATIONS`、`cityActions` 与 `NIGHT_STAGES`。
+- `GameState.shelter` 保存通信、伤员、队友指令、经历、生存指标、当班累计和近七份日报。`dutyDay(s)` 以 06:00 为界。`occupancy(s)`、`patientPlace(s, i)`、`facilities(s)`、`vanStatus(s)` 和 `createWorldSnapshot(s)` 从同一世界查询床位、供电、岗位、车况和灯光。库存只归 `resources`、`district.bag` 与 `expedition.carried/loot`，日报统计不另存一套库存。日常消耗与一次性救援配给、安装及交通分开入账。
+- 调用方按 `chooseEvent(interact(s, 'care'), 'care.a')` 换药，`chooseEvent(interact(s, 'desk'), 'desk.repair')` 修车。照护、换班和救援沿用已校验的事件选择，取消不扣费。`commandCompanion(s, 'guard')` 在街区固定同行者位置，重复、暂停、室内或越区指令保留原状态。岗位移动由绝对时间计算，交谈与画面使用同一位置。人员与日程均由领域层直接返回，UI 打开账本暂停输入和模拟，关闭时清理菜单，指令交给原存档入口。
+- v4 在 `src/storage/index.ts` 校验互斥决定、伤员、当班记录、同伴及可用选项。读取 `tools/fixtures/save-v3.json` 可复现 74cfa0c 首日已接纳路线。v1–v3 只读迁移，保留已付资源和已结算决定，旧的未提交救援、出发等菜单回到场景重新交互。已接纳者不再接应，按第四天开放规则继续。旧记录没有的日报从下次交班生成。
 - UI 经 `src/storage/index.ts` 调用 `saveGame(state, Date.now(), 'slot1', confirmed)`，按返回的 `ok` 和 `message` 显示结果。`readSlot('slot1')` 精确读取，`loadGame()` 读自动或上一备份，`continueGame()` 优先较新的中断。成功返回来源、时间、迁移标志和状态，失败返回原因，不改写。写入只使用同源 localStorage。旧版按地图 ID 补齐，旧坐标被墙占用时移到地堡门前。v2 校验两区、时钟和角色，迁移失败和未知版本受写保护。`tools/fixtures/save-v1.json` 来自 631d77c 的新游戏，`save-v2.json` 由 512c7fe 生成。v3 保留两区旧建筑、库存、探索和日报基线。旧档若正在灾难夜，从停电开始救援。已经渡过当夜的档案标记已封门，历史损失记零，不补扣。无效楼层、越序折返、错误搜索截止或错配容器拒绝读取。
 - 自动档只在安全变更后轮换上一有效备份。过区同步完成，先写独立中断，再写结算后的安全点。搜索中、灾难夜未封门、战斗、失能、隐藏、刷新与返回标题用 `interrupt`，不会轮换主档。中断恢复暂停，继续后不补算离线时间。手动槽仅在确认后覆盖，开放、封闭、观望各保留最近一次总结。新游戏重新生成世界种子。UI 卸载时释放输入、页面事件和动画帧。
 - `src/assets/index.ts` 仍以清单根路径登记资产，模型加载器在运行时拼接 Vite base。生产包使用系统字体，构建生成 `precache.js`。首次联网完成安装后，Service Worker 从本应用作用域缓存加载页面、JS、CSS、图标和主角低模。开发服不注册该 Worker。
@@ -60,4 +65,4 @@ pnpm check && pnpm build
 M1_REPORT="$HOME/Last-Light-1.0-evidence/local/browser" node tools/test-m1-browser.mjs
 ```
 
-测试脚本仅在回环地址上提供本次产物，使用独立 Chrome 上下文。按需设 `M1_ROUTE=street` 或 `M1_ROUTE=original` 只跑其中一条路线。用 `M1_ROUTE=district` 运行 M2，追加 `DISTRICT_CASE=lean`、`prepared` 或 `touch` 可单跑。实测、限制和后续范围见 [第一章进度](docs/last-light-1.0-progress.md)。
+测试脚本仅在回环地址上提供本次产物，使用独立 Chrome 上下文。按需设 `M1_ROUTE=street` 或 `M1_ROUTE=original` 只跑其中一条路线。用 `M1_ROUTE=district` 运行 M2，追加 `DISTRICT_CASE=lean`、`prepared` 或 `touch` 可单跑。用 `M1_ROUTE=shelter` 从新游戏分别走四种救援决定，`DISTRICT_CASE=accept`、`refuse`、`aid` 或 `outside` 可单跑。`M3_TOUCH=1 DISTRICT_CASE=accept` 用模拟触屏重跑接纳线。实测、限制和后续范围见 [第一章进度](docs/last-light-1.0-progress.md)。

@@ -1,4 +1,4 @@
-import { evacuate } from './night-route'
+import { evacuate, meetEve, waitDawn } from './night-route'
 import { chooseEvent, interact, resetGame, type GameState } from '../src/domain'
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -32,8 +32,7 @@ const feedbackBeforeShelterChoice = state.eventLog[0]?.text
 state = chooseEvent(interact(at(state, 835, 700), 'district.bunker'), 'shelter1.check_radio')
 assert(state.flags.signal && (state.resources.food !== foodBeforeShelterChoice || state.eventLog[0]?.text !== feedbackBeforeShelterChoice), 'a shelter choice must produce visible resource/story feedback')
 
-state = chooseEvent(interact(at(state, 1225, 270), 'district.hospital'), 'eve.limited_aid')
-state = interact(at(state, 1420, 650), 'district.factory')
+state = waitDawn(chooseEvent(meetEve(state), 'eve.limited_aid'))
 state = chooseEvent(interact(at(state, 1525, 110), 'district.highway_checkpoint'), 'expedition.prepare.logistics')
 assert(state.mode === 'logistics' && state.phase === 'expedition', 'the loop must leave the shelter for a logistics expedition')
 

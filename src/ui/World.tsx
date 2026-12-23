@@ -28,8 +28,9 @@ export function DistrictWorld({ snapshot }: { snapshot: WorldSnapshot }) {
       {Math.hypot(snapshot.player.point[0]+5.3,snapshot.player.point[2]+2.44)<4 &&
         <Html center position={[-.58,1.09,0]} zIndexRange={[6,1]}><div className="world-label">{snow ? '手摇警铃' : '商街 · 值守点'}</div></Html>}
     </group>
-    {districtMap.props.map(prop => <Prop key={prop.id} snow={snow} {...prop} />)}
+    {districtMap.props.map(prop => <Prop key={prop.id} snow={snow} patients={snapshot.patients} {...prop} />)}
     {snapshot.buildings.map(building => <Building key={building.id} {...building} snow={snow} backupPower={snapshot.backupPower} home={snapshot.porterHome} player={snapshot.player.point} />)}
+    {snapshot.patients.map(patient=><PatientBed key={patient.name} patient={patient} clinic={false}/>)}
     {snapshot.actors.map(actor => <Actor key={actor.id} {...actor} rescuing={snapshot.rescuing} />)}
     <Player point={snapshot.player.point} />
   </group>
@@ -180,7 +181,7 @@ function Actor({ point, name, id, role, rescuing }: WorldSnapshot['actors'][numb
   return <group position={point}>
     {porter && <Block at={[0,.105,-.35]} size={[.56,.18,1.24]} color="#495954" />}
     <group scale={.82} rotation-x={porter ? -1.25 : 0} position-y={porter ? .34 : 0}>
-      <ModelFallback color={porter ? '#b97653' : id === 'sela' ? '#3b5c75' : '#789995'}/>
+      <ModelFallback color={porter ? '#b97653' : id === 'sela' ? '#3b5c75' : id==='lin_zhixia' ? '#ebe3d2' : id==='xu_xingyao' ? '#c78042' : '#527e79'}/>
     </group>
     {rescuing && id === 'sela' && <>
       <Block at={[-.18,.53,.16]} size={[.14,.19,.15]} color="#ffcd73" glow />
@@ -192,8 +193,12 @@ function Actor({ point, name, id, role, rescuing }: WorldSnapshot['actors'][numb
   </group>
 }
 
-function Prop({ x, y, kind, snow }: { x: number; y: number; kind: string; snow:boolean }) {
+function Prop({ x, y, kind, snow, patients }: { x: number; y: number; kind: string; snow:boolean; patients:WorldSnapshot['patients'] }) {
   const point = projectDistrictPoint({ x, y }, .08)
+  // The windbreak clears the trees immediately in front of the cots.
+  if (kind==='tree' && patients.some(p=>Math.abs(p.point[0]-point[0])<1.5 && point[2]>=p.point[2] && point[2]-p.point[2]<2)) {
+    return <mesh position={point}><cylinderGeometry args={[.12,.14,.25,7]}/><meshStandardMaterial color="#816952"/></mesh>
+  }
   if (kind === 'tree') return <group position={point}>
     <mesh castShadow position-y={.68}><cylinderGeometry args={[.08,.11,1.35,7]} /><meshStandardMaterial color="#503f34" /></mesh>
     {[1.1,1.55,1.94].map((h,i) => <mesh key={h} castShadow position-y={h}>
@@ -207,12 +212,16 @@ function Prop({ x, y, kind, snow }: { x: number; y: number; kind: string; snow:b
   return <group position={point}><Block at={[0,.15,0]} size={[.74,.3,.28]} color={kind === 'bench' ? '#957455' : '#9cb1b3'} /></group>
 }
 
-export function FollowCamera({ target }: { target: readonly [number, number, number] }) {
-  const { camera } = useThree()
+export function FollowCamera({ target, ward }: { target: readonly [number, number, number]; ward:boolean }) {
+  const { camera, size } = useThree()
   useLayoutEffect(() => {
-    camera.position.set(target[0], 11, target[2] + 9)
-    camera.lookAt(target[0], .35, target[2])
-  }, [camera, target])
+    // A narrow screen must frame both beds, including while the player is at the desk.
+    const fit = ward && size.width>0 ? Math.max(1,.94*size.height/size.width) : 1
+    const x=fit>1 ? 0 : target[0]
+    const z=fit>1 ? .94 : target[2]
+    camera.position.set(x,.35+10.65*fit,z+9*fit)
+    camera.lookAt(x,.35,z)
+  }, [camera, target, size.width, size.height, ward])
   return null
 }
 
@@ -237,19 +246,20 @@ function Interior({ snapshot }: { snapshot: WorldSnapshot }) {
         <Block at={[.88*side,.09,2.94]} size={[.07,.025,.95]} color={lamp} glow />
         <Block at={[1.15*side,1.1,-3.42]} size={[.92,.66,.1]} color="#2d4248" />
       </group>)}
-      {roomBoxes.map((b,i) => <group key={b.id} position={projectRoomPoint({x:b.x+b.width/2,y:b.y+b.height/2})}>
+      {room==='garage' && <ParkedVan van={snapshot.van}/>}
+      {roomBoxes.map((b,i) => (snapshot.ward && i>0) || (room==='garage' && i===1) ? null : <group key={b.id} position={projectRoomPoint({x:b.x+b.width/2,y:b.y+b.height/2})}>
         <Block at={[0,.37,0]} size={[b.width*WORLD_SCALE,.69,b.height*WORLD_SCALE]} color={wall} />
         <Block at={[0,.73,0]} size={[b.width*WORLD_SCALE,.09,b.height*WORLD_SCALE]} color="#beab90" />
         {i === 1 && [-.74,0,.74].map(z => <Block key={z} at={[0,1,z]} size={[1.11,.45,.64]} color={room === 'hospital' || room === 'pharmacy' ? '#dce7e6' : room === 'garage' || room === 'factory' ? '#30414a' : '#987453'}/>)}
         {i === 2 && (room === 'hospital' || room === 'pharmacy') && <Block at={[.56,.88,0]} size={[.48,.18,.62]} color="#e4e3de" />}
       </group>)}
-      {isSite(room) && <Equipment site={room} />}
+      {snapshot.ward ? <Infirmary snapshot={snapshot}/> : isSite(room) && <Equipment site={room} />}
       {(cabinet !== 'empty' || sealing) && <group position={[0,1,-2.85]}>
         <Block at={[0,0,0]} size={[.84,.48,.48]} color={sealing ? '#bc5d3e' : '#364450'} />
         <Block at={[0,.07,.26]} size={[.59,.09,.03]} color={cabinet === 'open' ? '#9ceabb' : lamp} glow />
         {cabinet === 'open' && <Block at={[0,.45,-.2]} size={[.84,.44,.07]} color="#c7af77" />}
       </group>}
-      <Html center position={[0,1.56,-3]} zIndexRange={[6,1]}><div className="world-label">{sealing ? '封门控制台' : cabinet === 'empty' ? '已取空' : station.work}</div></Html>
+      <Html center position={[0,1.56,-3]} zIndexRange={[6,1]}><div className="world-label">{sealing ? '封门控制台' : snapshot.ward ? '北 · 值班台' : cabinet === 'empty' ? '已取空' : station.work}</div></Html>
       {stairwell && !sealing && <group position={[2.96,0,.23]}>
         {[0,1,2,3,4].map(i => <Block key={i} at={[i*.22-.55,.08+i*.065,0]} size={[.23,.16+i*.13,1.06]} color={i===4 ? lamp : '#acb8b5'}/>)}
         <Html center position={[0,1.13,0]} zIndexRange={[6,1]}><div className="world-label">{room === 'tower'||room === 'property' ? '↑ 屋顶' : '↓ 维护通道'}</div></Html>
@@ -269,7 +279,7 @@ function Interior({ snapshot }: { snapshot: WorldSnapshot }) {
         <pointLight position={[0,1.4,-.9]} distance={3} intensity={2.5} color={lamp}/>
       </group>)}
     </>}
-    {snapshot.actors.map(actor => <Actor key={actor.id} {...actor} />)}
+    {snapshot.actors.map(actor => <Actor key={actor.id} {...actor} rescuing={snapshot.ward}/>)}
     <Player point={snapshot.player.point} />
   </group>
 }
@@ -318,4 +328,90 @@ function Equipment({ site }: { site: Site }) {
     }
   }
   return <group position={[2.4,.78,1.67]}>{equipment()}</group>
+}
+
+function ParkedVan({van}:{van:WorldSnapshot['van']}) {
+  return <group position={[-2.67,.08,.19]}>
+    <Block at={[0,.21,0]} size={[1.17,.25,2.12]} color="#273941"/>
+    {[-.56,.56].map(x=>[-.68,.68].map(z=><mesh key={x+':'+z} position={[x,.18,z]} rotation-z={Math.PI/2}>
+      <cylinderGeometry args={[.22,.22,.16,12]}/><meshStandardMaterial color="#18262a"/>
+    </mesh>))}
+    {van.reason!=='已拆解' && <>
+      <Block at={[0,.71,-.29]} size={[1.21,.91,1.52]} color="#b9b8a6"/>
+      <Block at={[0,1.2,-.29]} size={[1.29,.1,1.61]} color="#dddaca"/>
+      <Block at={[0,.57,0]} size={[1.24,.14,2.04]} color="#bd7840"/>
+      <Block at={[0,.81,.59]} size={[1.14,.44,.4]} color="#244757"/>
+      <Block at={[0,.49,.8]} size={[1.16,.32,.46]} color="#a8aa9d"/>
+      {[-.43,.43].map(x=><Block key={x} at={[x,.45,1.045]} size={[.19,.1,.05]}
+        color={van.ready?'#ffcc77':'#4f5b5a'} glow={van.ready}/>)}
+    </>}
+    <Html center position={[0,1.74,0]} zIndexRange={[6,1]}><div className="world-label">房车 · {van.reason}</div></Html>
+  </group>
+}
+
+function PatientBed({patient,clinic}: { patient:WorldSnapshot['patients'][number];clinic:boolean }) {
+  const inside=patient.place==='医疗区'
+  const crowded=patient.place==='门厅缺床'
+  const light=patient.treated || clinic
+  return <group position={patient.point}>
+    {!inside && !crowded && patient.place!=='门外等候' && <>
+      <Block at={[0,.39,-.56]} size={[1.77,.86,.09]} color={patient.place==='车库暖棚'?'#845b40':'#415f68'}/>
+      <Block at={[0,.84,-.54]} size={[1.81,.07,.17]} color="#cfdfdd"/>
+      {patient.place==='车库暖棚' && <pointLight position={[0,.91,0]} color="#ffad59" intensity={2} distance={2.6}/>}
+    </>}
+    <group rotation-y={patient.name==='陈川' || !inside ? Math.PI/2 : 0} scale={inside?1:.79}>
+      {inside && <>
+        {[-.86,.86].map(z=><Block key={z} at={[0,.27,z]} size={[1.1,.54,.09]} color="#385055"/>)}
+        <Block at={[0,.37,0]} size={[1.18,.16,2.05]} color="#44585c"/>
+      </>}
+      <group position-y={inside ? .46 : 0}>
+        <Block at={[0,.072,0]} size={[1.05,.135,1.99]} color={inside?'#c3d9ce':'#675344'}/>
+        <Block at={[0,.17,-.63]} size={[.74,.16,.39]} color="#efe6cf"/>
+        <mesh position={[0,.32,-.57]} castShadow><sphereGeometry args={[.2,12,8]}/><meshStandardMaterial color="#cfa88b"/></mesh>
+        <Block at={[0,.37,-.58]} size={[.4,.09,.41]} color="#e2d6c2"/>
+        <Block at={[0,.255,.28]} size={[.77,.3,1.27]} color={patient.injury>1?'#a45941':'#428481'}/>
+        <Block at={[0,.414,.025]} size={[.78,.028,.11]} color="#e2ce9a"/>
+        <Block at={[.47,.46,-.79]} size={[.08,.92,.08]} color="#385055"/>
+        <Block at={[.47,.94,-.79]} size={[.28,.15,.26]} color={light?'#ffda86':'#657779'} glow={light}/>
+        {light && <pointLight position={[.45,1.1,-.45]} intensity={2.4} distance={2.65} color="#ffb86d"/>}
+      </group>
+    </group>
+    <Html center position={[0,inside?1.91:1.44,0]} zIndexRange={[7,1]}>
+      <div className={`world-label ${inside||crowded?'patient-tag':''} ${crowded?'blocked':''}`}>
+        {patient.name}<span> · {inside?'在床':patient.place}</span> · {patient.injury?`伤 ${patient.injury}`:'稳定'}
+      </div>
+    </Html>
+  </group>
+}
+
+function Infirmary({snapshot:s}: {snapshot:WorldSnapshot}) {
+  const occupied=s.patients.filter(p=>p.place==='医疗区').length
+  return <group>
+    <Block at={[-2.78,1.13,-3.38]} size={[1.01,1.01,.09]} color="#22404b"/>
+    {[[.69,.17],[.17,.69]].map(([w,h])=><Block key={w} at={[-2.78,1.14,-3.31]} size={[w,h,.1]}
+      color={s.clinic?'#87e4cd':'#df9456'} glow={s.clinic}/>)}
+    <Block at={[2.72,.65,-3.03]} size={[1.42,1.19,.8]} color="#36545a"/>
+    {[0,1,2,3].map(i=><Block key={i} at={[2.21+i*.32,.72,-2.6]} size={[.19,.56,.06]}
+      color={(i<2?s.backupPower:s.waterOn)?'#77cebe':'#855543'} glow={i<2?s.backupPower:s.waterOn}/>)}
+    <Html center position={[2.72,1.56,-3.03]} zIndexRange={[6,1]}><div className="world-label">{s.backupPower?'供电':'断电'} · {s.waterOn?'净水中':'停泵'}</div></Html>
+    {[-2.7,2.55].map((x,i)=><group key={x}>
+      <Block at={[x,.09,i?1.7:.08]} size={[i?2.48:1.53,.02,i?1.26:2.54]} color="#344b50"/>
+      {i===1 && occupied<2 && <group position={[x,.18,1.7]}>
+        <Block at={[0,.17,0]} size={[1.67,.31,.77]} color="#47565c"/>
+        {[-.52,.52].map(a=><Block key={a} at={[a,.36,0]} size={[.3,.55,.74]} color="#9e8052"/>)}
+        <Html center position={[0,1,0]} zIndexRange={[6,1]}><div className="world-label">折叠床 · 待铺</div></Html>
+      </group>}
+      {i===0 && !occupied && <group position={[x,.12,i?1.7:.08]} rotation-y={i?Math.PI/2:0}>
+        <Block at={[0,.12,0]} size={[1,.25,1.83]} color="#40565b"/>
+        <Block at={[0,.3,0]} size={[1,.17,1.83]} color="#91a9aa"/>
+        <Block at={[0,.42,-.54]} size={[.71,.13,.45]} color="#d6d5bf"/>
+        <Html center position={[0,1,0]} zIndexRange={[6,1]}><div className="world-label">空床</div></Html>
+      </group>}
+    </group>)}
+    {s.patients.map(patient=><PatientBed key={patient.name} patient={patient} clinic={s.clinic}/>)}
+    {s.clinic && <>
+      <Block at={[-3.78,1.19,.05]} size={[.15,.11,2.75]} color="#9bdccf" glow/>
+      <pointLight position={[-2.35,2.2,.12]} color="#aceadb" intensity={5} distance={4}/>
+    </>}
+  </group>
 }

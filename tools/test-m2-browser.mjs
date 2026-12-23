@@ -4,10 +4,12 @@ import { strict as assert } from 'node:assert'
 
 export async function districtRoutes({ browser, open, fresh, shot, read, record, json }) {
   const results = {}
-  for (const route of ['lean','prepared','touch']) {
+  const shelter = process.env.M1_ROUTE==='shelter'
+  for (const route of shelter ? ['accept','refuse','aid','outside'] : ['lean','prepared','touch']) {
     if (process.env.DISTRICT_CASE && process.env.DISTRICT_CASE !== route) continue
     const times = []
-    const touch = route === 'touch', full = route === 'prepared'
+    const touch = route === 'touch' || route==='outside' || (shelter && process.env.M3_TOUCH==='1')
+    const full = route === 'prepared'
     const ctx = await browser.newContext({viewport:touch ? {width:390,height:844} : {width:1440,height:900},hasTouch:touch,isMobile:touch})
     const page = await open(ctx)
     const cdp = await ctx.newCDPSession(page)
@@ -207,7 +209,7 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
     await photo('home')
     const restored = await reload('sealed')
     assert.deepEqual(restored.district,dawn.district)
-    await json(route+'-v3.json',await read('save'))
+    await json(route+'-v4.json',await read('save'))
     await click('暂停')
     await click('保存游戏'); await click(/手动槽 1/)
     const manual = await read('slot1')
@@ -217,6 +219,14 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
     assert.match(await page.locator('.loss').innerText(),new RegExp('水 −'+loss.water))
     await action('进入 地堡'); await click(/调查无线电/)
     assert((await auto()).flags.shelterSettled)
+    if (shelter) {
+      const { runShelterRoute } = await import('./test-m3-browser.mjs')
+      results[route] = await runShelterRoute({page,route,x,y,action,photo,auto,click,read,record,json,reload})
+      await json(route+'-walk.json',times)
+      await json('outcomes.json',results)
+      await ctx.close()
+      continue
+    }
     if (!full) {
       await click('背包')
       const meds = page.locator('.cargo').filter({hasText:'药品'})

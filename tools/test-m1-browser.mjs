@@ -95,7 +95,10 @@ async function originalRoute() {
   await act('进入 地堡')
   await click(/调查无线电/)
   await act('进入 地堡')
-  await click(/只提供有限援助/)
+  for (const choice of [/休息到下次日报/,/立即回应/,/休息到下次日报/,/只提供有限援助/,/休息到下次日报/]) {
+    await click(choice)
+    if (!((await read('save')).state.clock.day>=4)) await act('进入 地堡')
+  }
   await page.keyboard.down('Shift')
   await hold('s',1500)
   await hold('d',5600)
@@ -103,7 +106,7 @@ async function originalRoute() {
   await walkTo('w', '进入 环线检查站')
   await page.keyboard.up('Shift')
   await act('进入 环线检查站')
-  await click(/徒步出发/)
+  await click(/确认徒步路线/)
   const departure = await read('save')
   assert.equal(departure.state.mode, 'logistics')
   await page.reload()
@@ -165,7 +168,7 @@ async function originalRoute() {
 try {
   browser = await chromium.launch({ channel:'chrome', headless:true, args:['--enable-unsafe-swiftshader'] })
   report.browser = browser.version()
-  if (process.env.M1_ROUTE === 'district') {
+  if (['district','shelter'].includes(process.env.M1_ROUTE)) {
     const { districtRoutes } = await import('./test-m2-browser.mjs')
     await districtRoutes({ browser, open: async ctx => { await open(ctx); return page }, fresh, shot, read, record, json })
   } else {
@@ -211,7 +214,7 @@ try {
   assert.equal(auto.state.flags.porterHome, true)
   assert.equal(auto.state.resources.medicine, 9)
   assert.equal(auto.state.clock.day, -7)
-  await json('home-v3.json',auto)
+  await json('home-v4.json',auto)
   record('同日返家，止血包领取一次，治疗一次')
   for (const n of [1,2,3]) {
     await click('保存游戏')

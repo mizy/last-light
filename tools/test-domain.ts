@@ -1,4 +1,4 @@
-import { evacuate } from './night-route'
+import { evacuate, meetEve, waitDawn } from './night-route'
 import { createWorldSnapshot, getNearbyInteractions, interact, chooseEvent, resetGame, retreatAfterDefeat, togglePause, type GameState } from '../src/domain'
 import { BACKUP_SAVE_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION, hasSave, loadGame, saveGame } from '../src/storage'
 
@@ -35,7 +35,8 @@ assert(state.currentEvent?.id === 'shelter.day1', 'shelter settlement must be re
 const shelterEventState = state
 const organized = chooseEvent(shelterEventState, 'shelter1.organize_supplies')
 assert(organized.flags.signal && organized.flags.shelterSettled, 'organize supplies must reveal signal after shelter settlement')
-assert(interact(at(organized, 1225, 270), 'district.hospital').currentEvent?.id === 'eve.contact', 'organize supplies must make eve contact reachable at hospital')
+assert(interact(at(organized, 1225, 270), 'district.hospital').currentEvent?.id === 'crew.lin', 'hospital offers the doctor, not early Eve')
+assert(meetEve(organized).currentEvent?.id==='eve.contact','day three brings Eve to the gate')
 state = chooseEvent(state, 'shelter1.check_radio')
 assert(state.flags.signal, 'radio settlement must reveal signal')
 
@@ -153,12 +154,13 @@ for (let index = 0; index < 7; index += 1) {
 }
 flow = interact(at(flow, bunker.x, bunker.y + 50), 'district.bunker')
 flow = chooseEvent(flow, 'shelter1.check_radio')
-flow = interact(at(flow, 1225, 270), 'district.hospital')
+flow = chooseEvent(interact(waitDawn(flow),'district.bunker'),'signal.repair')
+flow = interact(waitDawn(flow),'district.bunker')
 flow = chooseEvent(flow, 'eve.limited_aid')
-flow = interact(at(flow, 1420, 650), 'district.factory')
+flow = waitDawn(flow)
 flow = interact(at(flow, 1525, 110), 'district.highway_checkpoint')
 flow = chooseEvent(flow, 'expedition.prepare.logistics')
-assert(flow.mode === 'logistics' && flow.expedition?.currentNode === 'region.logistics.entrance', 'vehicle expedition must enter logistics at the entrance')
+assert(flow.mode === 'logistics' && flow.expedition?.vehicle && flow.expedition.currentNode === 'region.logistics.entrance', 'vehicle expedition must enter logistics at the entrance')
 const logisticsSnapshot = createWorldSnapshot(flow)
 const partyIds = flow.party.map(member => member.id).sort().join(',')
 assert(logisticsSnapshot.actors.map(actor => actor.id).sort().join(',') === partyIds, 'logistics snapshot must project only expedition party members')
