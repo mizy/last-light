@@ -79,6 +79,12 @@ export async function runFieldRoute({page,route,x,y,action,photo,auto,click,read
   const pre=await read('save')
   await select('物流仓库',/战斗/)
   await page.locator('.foe-tag').filter({hasText:'⚠'}).first().waitFor()
+  for(const name of [/^账本/,/^地图$/]) assert(await page.getByRole('button',{name}).isDisabled())
+  if(!touch) {
+    await page.keyboard.press('l')
+    await page.keyboard.press('m')
+    assert.equal(await page.getByRole('dialog').count(),0)
+  }
   await photo('night')
   const fight=await reload('sealed')
   assert.deepEqual(await read('save'),pre)

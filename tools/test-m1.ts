@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  chooseEvent, createWorldSnapshot, getNearbyInteractions, interact, movePlayer, resetGame, resumeFromPause,
+  chooseEvent, commandCompanion, createWorldSnapshot, getNearbyInteractions, interact, movePlayer, resetGame, resumeFromPause,
   retreatAfterDefeat, setPausedBy, stepSimulation, type GameState,
 } from '../src/domain'
 import {
@@ -171,7 +171,11 @@ assert.equal(db.get(SAVE_KEY), safe)
 const restored = continueGame()
 assert(restored.ok && restored.source === 'interrupt')
 assert.deepEqual(resumeFromPause(restored.state), combat)
-const defeated = after(combat, 180)
+// With the warehouse flank open Sela can clear this seed while guarding the player.
+// Explicitly withdraw her for the defeat path instead of relying on a blocked flank.
+const protectedTeam = after(combat, 180)
+assert(protectedTeam.player.alive && protectedTeam.flags.warehouseLooted)
+const defeated = after(commandCompanion(combat, 'return'), 180)
 assert(!defeated.player.alive)
 const withdrawn = retreatAfterDefeat(defeated)
 assert(withdrawn.flags.porterHome)

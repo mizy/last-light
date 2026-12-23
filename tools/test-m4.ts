@@ -267,3 +267,11 @@ const restart=choose(at(interact(gate(sign(retreat),'expedition.prepare.radio'))
 assert.equal(restart.field.breach,retreat.field.remaining.logistics!.breach)
 assert.equal(restart.enemies.length,0)
 console.log('Trial ledger, mixed-shape protection, beds, late recruitment/refusal, physical camp return, 16 seeds, boss weak spot, leader rout and retreat timer passed')
+
+// A flank spawn above the warehouse shed used to oscillate at its upper left corner.
+const cornerSeed='543525068-1443238827-1237776273-2346463852'
+const cornered={...at(guard,498,223),worldSeed:cornerSeed,party:[],
+  enemies:[{...guard.enemies[0],alert:100,position:{x:353,y:97}}]}
+assert.equal(attack(cornered,'ranged').expedition,cornered.expedition)
+assert(tick(cornered,4).player.health<cornered.player.health,'flanker must round the warehouse shed')
+console.log('Warehouse corner flanker reached the player without shooting through cover')

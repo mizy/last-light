@@ -22,6 +22,7 @@ const slots: Record<ReadSlot, string> = {
   slot1: '手动槽 1', slot2: '手动槽 2', slot3: '手动槽 3', primary: '自动安全点',
   backup: '上一备份', interrupt: '中断快照', archiveOpen: '通关 · 开放', archiveClosed: '通关 · 封闭', archiveSignal: '通关 · 观望',
 }
+const inCombat = (s: GameState) => s.enemies.length > 0 || s.field.breach > 0
 const team = (s: GameState) => ['主角', ...(s.mode !== 'district' ? s.party : s.characters)
   .filter(c => c.joined && c.alive && c.id===s.shelter.companion && s.shelter.order!=='return').map(c => c.name)].join('、')
 const archiveSlot = (s: GameState) => s.flags.settlementEntryOpen ? 'archiveOpen' : s.flags.settlementEntryClosed ? 'archiveClosed' : 'archiveSignal'
@@ -151,7 +152,7 @@ export function GameScene() {
         keys.current.clear()
         setMenu('bag')
       }
-      if (key === 'l' && s.flags.gateSealed && s.player.alive) { keys.current.clear(); setMenu('ledger') }
+      if (key === 'l' && s.flags.gateSealed && s.player.alive && !inCombat(s)) { keys.current.clear(); setMenu('ledger') }
       if (key === 'f') apply(interact(s,'enter'))
       if (key === 'e') apply(interact(s))
       if (s.expedition && !event.repeat) {
@@ -160,7 +161,7 @@ export function GameScene() {
         if(['z','c','v'].includes(key)) apply(commandCompanion(s,ORDERS[['z','c','v'].indexOf(key)]))
       }
       if (key === 'j' || key === 'k') apply(attack(s, key === 'j' ? 'melee' : 'ranged'))
-      if (key === 'm') { pause(); setMenu('map') }
+      if (key === 'm' && !inCombat(s)) { pause(); setMenu('map') }
     }
     const up = (event: KeyboardEvent) => keys.current.delete(event.key.toLowerCase())
     window.addEventListener('keydown', down)
@@ -251,8 +252,8 @@ export function GameScene() {
             <div className="readout"><output className="survey">东 {Math.round(pos.x)}　南 {Math.round(pos.y)}</output>　{weather(state)}　伤势 {state.player.injury}</div>
             <small>食物 {Math.round(inventory.food)}　水 {Math.round(inventory.water)}　药品 {inventory.medicine}　燃料 {Math.round(inventory.fuel)}　弹药 {inventory.ammunition}</small>
           </section>
-          <nav>{state.flags.gateSealed && <button onClick={() => {keys.current.clear(); setMenu('ledger')}}>账本{state.settlement.population>state.settlement.capacity?' !':''}</button>}{state.mode === 'district' && <button disabled={!!state.enemies.length || state.district.searchUntil !== null}
-            onClick={() => { keys.current.clear(); setMenu('bag') }}>背包</button>}<button onClick={() => { pause(); setMenu('map') }}>地图</button><button onClick={pause}>暂停</button></nav>
+          <nav>{state.flags.gateSealed && <button disabled={inCombat(state)} onClick={() => {keys.current.clear(); setMenu('ledger')}}>账本{state.settlement.population>state.settlement.capacity?' !':''}</button>}{state.mode === 'district' && <button disabled={!!state.enemies.length || state.district.searchUntil !== null}
+            onClick={() => { keys.current.clear(); setMenu('bag') }}>背包</button>}<button disabled={inCombat(state)} onClick={() => { pause(); setMenu('map') }}>地图</button><button onClick={pause}>暂停</button></nav>
         </header>
         <div className="feedback" aria-live="polite">{state.eventLog[0]?.text}</div>
         {expedition && <section className="squad">

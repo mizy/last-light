@@ -64,12 +64,23 @@ export function fieldAction(s:GameState,id:'heal'|'revive'|'escape'|'light'|'can
 
 function travel(s:GameState,from:Vec2,to:Vec2,units:number,detour=true):Vec2 {
   let goal=to
-  const obstacle=detour && cover(s).find(c=>blocksRay(from,to,c,12))
+  const obstacle=detour && cover(s).find(c=>blocksRay(from,to,c,14))
   if(obstacle) {
     const {x,y,width:w,height:h}=obstacle
     const corners=[x-19,x+w+19].flatMap(x=>[y-19,y+h+19].map(y=>({x,y})))
-    goal=corners.filter(c=>!blocksRay(from,c,obstacle,12)&&dist(from,c)>2)
-      .sort((a,b)=>dist(from,a)+dist(a,to)-dist(from,b)-dist(b,to))[0]??to
+    // Measure the entire detour, including a second corner if the goal is
+    // behind the opposite wall. Scoring a diagonal through the wall can
+    // repeatedly send an actor back to the corner it just left.
+    const visible=(a:Vec2,b:Vec2)=>!blocksRay(a,b,obstacle,14)
+    const exits=corners.filter(c=>visible(c,to))
+    let shortest=Infinity
+    for (const corner of corners) {
+      if (dist(from,corner)<1 || !visible(from,corner)) continue
+      const remaining=visible(corner,to) ? dist(corner,to) :
+        Math.min(...exits.filter(c=>visible(corner,c)).map(c=>dist(corner,c)+dist(c,to)))
+      const length=dist(from,corner)+remaining
+      if (length<shortest) { shortest=length;goal=corner }
+    }
   }
   const scale=Math.min(1,units/(dist(from,goal)||1))
   return resolvePlayerPosition({...s,player:{...s.player,position:from}},{x:from.x+(goal.x-from.x)*scale,y:from.y+(goal.y-from.y)*scale},14)
@@ -189,7 +200,10 @@ function enemyTurn(s:GameState,e:EnemyState,i:number,dt:number):GameState {
     return s
   }
   let to=goal
-  if(dog && d>64) to={x:goal.x+(i-1)*43,y:goal.y+(i%2?36:-20)}
+  if(dog && d>64) {
+    const flank={x:goal.x+(i-1)*43,y:goal.y+(i%2?36:-20)}
+    if(!cover(s).some(c=>blocksRay(flank,flank,c,14))) to=flank
+  }
   if(gun && e.attackCooldown && d<295) {
     const box=cover(s).sort((a,b)=>dist(a,e.position)-dist(b,e.position))[0]
     if(box) to={x:box.x+(goal.x<box.x?box.width+20:-20),y:box.y+box.height/2}
