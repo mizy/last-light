@@ -295,3 +295,31 @@ Apple M2 Pro，32 GiB，macOS arm64，Chrome 159.0.8154.113 无头模式，ANGLE
 - `baseline.txt` 与 `version.txt` 核对本地 main、`631d77c` 祖先与用户未提交文件。`tsconfig.tsbuildinfo` SHA-256 保持 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。仅记录 `stale_daemon`，未重启、推送或发布。
 
 **待复审**　两项存档阻塞已修复并自行复验。真机触控与帧率、扬声器听感、首次自然通关时长未测。本轮未复测上轮极端 CPU 限速下的低帧率。整章独立验收尚未完成。
+
+## 第三轮审查修复 · 2026-12-24
+
+本地 main 基线 `e46b361`，修复 `b0fb468`。应用及内容版本 1.0.0，存档格式 v6。下列结果为修复节点自测。[浏览器对照、日志及存档](file:///Users/miaozhuang/Last-Light-1.0-evidence/fix3-e46b361.asnS1Q/index.html) 均在本轮独立目录，`commands.txt` 记录复测命令。
+
+### M1 / M4　M4 单份中断档续玩
+
+- 用 M4 最后生产包在独立 Chrome 从新游戏走到物流车间，命令塞拉撤回，再走到营地、打开菜单并刷新。M4 仍允许出面。`ca17ea0` 至 `da71fa9` 的生产源码一致。`tools/fixtures/save-v5-camp.json` 与浏览器原样写入的 `legacy/camp-v5.json` 字节一致。见 `fixture.log`、`legacy/withdrawn-reloaded.png`。
+- 通过 `git show` 读取 `da71fa9` 的公开入口，载入该档后选择暂时离开，再另存关闭菜单的对照档 `closed-v5.json`。`old.log` 两份单档均可续玩，`before.log` 的 `e46b361` 仅能续玩关闭菜单的档，开启菜单返回 `migration`。`after.log` 修复后两份都能恢复。
+- `storage` 在版本迁移后、严格校验前统一调用 `domain.migrateCampEvent`，仅在读取时更新因塞拉未到场等原因失效的出面资格。v5、v6 旧菜单均验证过期写入和直接选择无效，异地菜单、无关 ID、其他错误禁用状态、负库存仍拒读，原文不变。见 `tools/test-m4.ts`、`final-check.log`。
+
+### M5　回退与归档同时发生
+
+- 在中断及最近开放通关槽都损坏、自动档已通关时点击继续。`before-ui/combined.png` 只剩往期槽提示。`final-ui/combined.png` 使用相同输入，`GameScene` 将读档消息与归档结果合并，同时显示中断损坏、回退到第一章尾声和往期档去向。
+- `tools/test-m5.ts` 同时注入损坏和配额失败，确认未产生副本、恢复后仅补写一份、重复归档复用且保留三个槽的原文。新增用例首次运行时变量重名，修正后专项和综合检查通过。见 `focused.log`、`focused2.log`。
+- 首构建 390×844 回退提示盖住触控按钮。`layout-before/report.json` 的遮挡断言重现失败。调整尾声提示位置及宽度后，`layout-final/report.json` 的 390×844 与 844×390 模拟触控验证通过，提示完全位于屏内且与按钮无交集。
+
+### 技术与主流程复验
+
+- 两次 `pnpm build` 分别输出至仓库外 `dist` 和 `final`，类型检查禁用增量写入，Vite 缓存隔离。最终包检查、`pnpm check`、源码和两份改动测试的类型检查、脚本语法、模块公开入口及差异检查通过。见 `build-id.log`、`final-build.log`、`final-package.json`、`final-check.log`、`final-static.log`、`modules.log`。Three.js 独立包仍有 687.43 kB 体积警告。
+- 终构建 `final-compat/report.json` 验证 v5 和 v6 单档恢复，比较强刷前后种子、坐标、远征携带物、时钟和队伍，潜入抵达停车场且敌意不增加。另从新游戏实走七天准备、灾难、伊芙、物流、转移伤员、开放及重开，撤回后禁用出面，跟随到场后可用。见 `final-compat/v5-camp-away.png`、`final-compat/v5-camp-restored.json`、`final-compat/sela-present.png`。
+- 使用同次实走的 `final-compat/completed.json` 验证自动档回退与往期补写、空间不足、已有往期档复用、重开和复读。1440×900 桌面与模拟触控通过。见 `final-compat/fallback-history.png`、`final-compat/fallback-quota.png`、`final-compat/fallback-landscape.png`。
+- 首构建与终构建均通过标题联网缓存后关页禁网冷启动及同源双周目。以终构建 `final-offline/report.json`、`final-offline/outcomes.json` 为准。接纳伊芙、医疗投入、房车物流、守门 30.5 秒、开放聚落。拒绝伊芙、徒步通信、败退丢失 9.1 负重、恢复后完成中继、断电 24 小时、封闭地堡。两次通关槽写入不足都阻止覆盖，重载自动档后补写成功。第二次重开后复读第一周目，报告一致。禁网后 291 次响应全部来自 Service Worker。
+- `replay.log` 共 278 份测试存档读取、另存中断和复读通过，来源原文未变。v4 共 70 份、v5 共 19 份、0.6.0 v6 共 56 份、1.0.0 v6 共 133 份。含历史档 256 份、本轮 M4 取样 2 份及终构建两组流程 20 份。`migrated-v1.json` 至 `migrated-v6.json` 为各版本迁移样本。
+- `browser-totals.json` 统计 M4 取样、修复前复现及终构建的单击续玩、兼容、禁网共五组。Chrome 159 共 96 张截图、460 次响应，无请求失败或控制台错误。兼容流程有一条、禁网流程有两条 Three.js Context Lost 信息，后续均正常完成。首构建、布局反例及其单项复测单列。`ports.log` 核对临时端口已释放，`index-check.log` 检查报告 186 个链接、12 张主图及三种视口。
+- `baseline.txt`、`version.txt` 核对本地 main 及 `631d77c` 祖先。用户未提交的 `tsconfig.tsbuildinfo` 保持原 SHA-256 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。仅记录 `stale_daemon`，未重启、推送或发布。
+
+**待独立复审**　第三轮两项反馈已修复并自行复验。真机触控及性能、扬声器听感、首次自然通关时长未实测。未复测此前 28 倍 CPU 限速的 24.8 fps，保留低于目标的记录。整章独立验收尚未完成。

@@ -108,3 +108,8 @@ M1 实现了准备日程与明确休息、三手动槽和安全点、中断与�
 从 f716d3d 复现旧版营地中断与损坏通关槽。独立证据目录 `/Users/miaozhuang/Last-Light-1.0-evidence/fix2-f716d3d.SLUaUH/`。
 
 `e21e7f5` 完成两项存档兼容修复。旧版营地中断按现场重算出面资格，损坏通关槽旁的有效往期档可复用或独立补写。`pnpm check`、两次隔离构建、类型检查、256 份存档复读、原主线、模拟触控及禁网双周目通过。后者使用提示清理前的首构建。详见 `docs/last-light-1.0-progress.md`。真机、听感和自然时长未测。待独立复审。记录 `stale_daemon`，未重启、推送或发布。
+
+### 首章复审 3
+基线 e46b361。核对 M4 快照读取及中断损坏后通关归档提示。
+
+`b0fb468` 修复 M4 营地单档迁移和回退提示覆盖。M4 实走产出 `tools/fixtures/save-v5-camp.json`。调整尾声提示位置后，终构建重跑 v5/v6 单档、组合故障、模拟触控、原主线和禁网双周目通过。`pnpm check`、隔离构建、类型检查及 278 份存档复读通过。见 `docs/last-light-1.0-progress.md` 第三轮及[证据](file:///Users/miaozhuang/Last-Light-1.0-evidence/fix3-e46b361.asnS1Q/index.html)。真机、听感及自然时长未测，待独立复审。仅记录 `stale_daemon`，未重启或发布。
