@@ -40,7 +40,7 @@ async function open(ctx) {
   page = await ctx.newPage()
   page.setDefaultTimeout(6500)
   page.on('console', msg => {
-    if (msg.type() === 'error') report.errors.push(msg.text())
+    if (msg.type() === 'error' || /GL_INVALID|WebGL: too many errors|GL_OUT_OF_MEMORY/.test(msg.text())) report.errors.push(msg.text())
     report.console.push(msg.text())
   })
   page.on('pageerror', error => report.errors.push(String(error)))
@@ -76,9 +76,22 @@ async function originalRoute() {
     await act('进入 地堡')
     await click(choice)
     await act('进入 地堡')
-    await click(/休息至次日|等待至午夜/)
+    await click(/休息至次日|接下商街夜班/)
   }
-  await click(/沿维护通道回家/)
+  await hold('a',2250)
+  await walkTo('w','升起车库卷门')
+  await act('升起车库卷门')
+  await walkTo('w','在商街守到午夜')
+  await act('在商街守到午夜')
+  await click(/回应塞拉/)
+  await act('发出求救信号')
+  await page.locator('.objective').filter({ hasText:'跟塞拉向南' }).waitFor()
+  await walkTo('s','跟塞拉下车库')
+  await act('跟塞拉下车库')
+  await walkTo('d','拉起地堡闸门')
+  await act('拉起地堡闸门')
+  await walkTo('w','与塞拉合力封门')
+  await act('与塞拉合力封门')
   await act('进入 地堡')
   await click(/调查无线电/)
   await act('进入 地堡')
@@ -152,6 +165,10 @@ async function originalRoute() {
 try {
   browser = await chromium.launch({ channel:'chrome', headless:true, args:['--enable-unsafe-swiftshader'] })
   report.browser = browser.version()
+  if (process.env.M1_ROUTE === 'district') {
+    const { districtRoutes } = await import('./test-m2-browser.mjs')
+    await districtRoutes({ browser, open: async ctx => { await open(ctx); return page }, fresh, shot, read, record, json })
+  } else {
   if (process.env.M1_ROUTE !== 'street') await originalRoute()
   if (process.env.M1_ROUTE !== 'original') {
   const ctx = await browser.newContext({viewport:{width:1440,height:900}})
@@ -194,7 +211,7 @@ try {
   assert.equal(auto.state.flags.porterHome, true)
   assert.equal(auto.state.resources.medicine, 9)
   assert.equal(auto.state.clock.day, -7)
-  await json('home-v2.json',auto)
+  await json('home-v3.json',auto)
   record('同日返家，止血包领取一次，治疗一次')
   for (const n of [1,2,3]) {
     await click('保存游戏')
@@ -314,8 +331,9 @@ try {
     await touch.close()
   }
   }
+  }
   assert.deepEqual(report.errors,[])
-  record('M1 browser passed')
+  record('Browser passed')
 } catch(error) {
   console.error(error)
   if (page && !page.isClosed()) {

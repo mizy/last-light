@@ -10,8 +10,8 @@ export type DistrictProp = { id: string; x: number; y: number; kind: 'tree' | 'l
  */
 export const districtMap = {
   width: 1672,
-  height: 941,
-  river: { x: 0, y: 0, width: 138, height: 941 },
+  height: 1200,
+  river: { x: 0, y: 0, width: 138, height: 1200 },
   lake: { x: 1420, y: 0, width: 252, height: 120 },
   mountainRidge: [
     { x: 0, y: 58 }, { x: 170, y: 34 }, { x: 320, y: 74 }, { x: 500, y: 28 },
@@ -26,6 +26,11 @@ export const districtMap = {
     { id: 'street.courtyard', points: [{ x: 835, y: 135 }, { x: 835, y: 820 }], width: 34, tone: 'residential' },
     { id: 'service.ramp', points: [{ x: 650, y: 400 }, { x: 650, y: 715 }], width: 84, tone: 'service' },
     { id: 'street.home', points: [{ x: 650, y: 715 }, { x: 910, y: 715 }], width: 50, tone: 'residential' },
+    { id: 'street.west', points: [{ x: 400, y: 300 }, { x:400, y:820 }], width: 42, tone:'residential' },
+    { id: 'street.hospital', points: [{ x:185, y:327 }, { x:1430, y:327 }], width: 32, tone:'residential' },
+    { id: 'street.shops', points: [{ x:185, y:535 }, { x:1430, y:535 }], width: 54, tone:'residential' },
+    { id: 'street.shortcut', points: [{ x:650, y:485 }, { x:835, y:590 }], width: 32, tone:'residential' },
+    { id: 'service.grid', points: [{ x:1180, y:820 }, { x:1180, y:1100 }], width: 44, tone:'service' },
     { id: 'service.bunker', points: [{ x: 675, y: 820 }, { x: 835, y: 650 }], width: 28, tone: 'service' },
     { id: 'service.clinic', points: [{ x: 1100, y: 475 }, { x: 1225, y: 270 }], width: 24, tone: 'service' },
   ] as DistrictRoad[],

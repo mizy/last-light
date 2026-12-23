@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { ALL_CONTENT_IDS } from '../src/content'
+import { ALL_CONTENT_IDS, STATIONS, cityActions, NIGHT_STAGES } from '../src/content'
 
 const source = readFileSync('docs/content-id-manifest.md', 'utf8')
+for (const [key,ids] of Object.entries({sites:Object.keys(STATIONS),actions:cityActions,night:NIGHT_STAGES})) {
+  const line = source.split('\n').find(line => line.startsWith(key+' '))
+  if (line !== [key,...ids].join(' ')) throw new Error(`District ${key} do not match docs/content-id-manifest.md`)
+}
+console.log(`District content: ${Object.keys(STATIONS).length} sites, ${cityActions.length} commands, ${NIGHT_STAGES.length} stages.`)
 const flowSections = source.split(/^## /m).filter(section => /^[234]\./.test(section)).join('\n')
 const documented = new Set(
   [...flowSections.matchAll(/```text\n([\s\S]*?)```/g)]

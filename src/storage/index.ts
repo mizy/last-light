@@ -1,4 +1,5 @@
 import {
+  NIGHT_STAGES, CARGO, districtMap, isSite, roomBounds, isUnsafe, startDisaster, near, desk,
   BUNKER_UPGRADE_IDS,
   BUILDING_KINDS,
   CHOICE_IDS,
@@ -15,7 +16,7 @@ import {
   initialGameState,
   SAVE_SCHEMA_VERSION,
   getLocation,
-  getBuildingCollisionBoxes,
+  getBuildingCollisionBoxes, getMapBounds,
   setPausedBy,
   type GameState,
   type ResourceState,
@@ -152,36 +153,70 @@ const slotKey = (slot: ReadSlot) => slot === 'primary' ? SAVE_KEY : slot === 'ba
 function migrateLegacy(raw: GameState): GameState {
   const base = structuredClone(initialGameState)
   const district = raw.mode === 'district'
-  const map = district ? base.buildings : base.inactiveBuildings
-  const buildings = map.map(template => {
-    const old = raw.buildings.find(b => b.id.replace(/^settlement\./, 'district.') === template.id)
+  const v2 = raw.schemaVersion === 2
+  const merge = (map: GameState['buildings'], saved: GameState['buildings']) => map.map(template => {
+    const old = saved.find(b => b.id.replace(/^settlement\./, 'district.') === template.id)
     return old ? { ...template, open: old.open, repaired: old.repaired, looted: old.looted } : template
   })
+  const buildings = merge(district ? base.buildings : base.inactiveBuildings, raw.buildings)
+  const inactiveBuildings = merge(district ? base.inactiveBuildings : base.buildings, v2 ? raw.inactiveBuildings : [])
   const absoluteMinutes = raw.clock.absoluteMinutes
   const day = Math.floor(absoluteMinutes / 1440)
   const minuteOfDay = absoluteMinutes - day * 1440
   const state: GameState = {
-    ...base, ...raw, schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION,
+    ...base, ...raw, district:base.district, schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION,
     clock: { ...raw.clock, day, minuteOfDay },
     phase: raw.phase ?? (district ? 'shelter' : 'expedition'),
     prepDay: raw.phase === 'preparation' ? day : 0,
-    lastReportAt: (minuteOfDay < 360 ? day - 1 : day) * 1440 + 360,
-    flags: { ...base.flags, ...raw.flags }, reportStart: { ...raw.resources },
-    buildings, inactiveBuildings: district ? base.inactiveBuildings : base.buildings,
-    explored: buildings.filter(b => b.looted || b.kind === 'bunker').map(b => b.id),
+    lastReportAt: v2 ? raw.lastReportAt : (minuteOfDay < 360 ? day - 1 : day) * 1440 + 360,
+    flags: { ...base.flags, ...raw.flags }, reportStart: v2 ? raw.reportStart : { ...raw.resources },
+    buildings, inactiveBuildings,
+    explored: v2 ? raw.explored : buildings.filter(b => b.looted || b.kind === 'bunker').map(b => b.id),
     characters: [...raw.characters, ...base.characters.filter(c => !raw.characters.some(old => old.id === c.id))],
   }
+  if (state.phase !== 'preparation' && state.phase !== 'disaster') {
+    state.district.night = 'sealed'
+    state.district.loss = { food:0, water:0, power:0, injury:0 }
+    state.flags.gateSealed = state.flags.disasterStarted = true
+  }
+  if (state.flags['prepared-7']) state.flags.districtDirectory = true
   // Old saves can be inside the new walls or just inside the old bunker collision margin.
   const { x, y } = state.player.position
-  if (district && getBuildingCollisionBoxes(state).some(b =>
+  if (district && (x < getMapBounds(state.mode).x || getBuildingCollisionBoxes(state).some(b =>
     x > b.x - 18 && x < b.x + b.width + 18 && y > b.y - 18 && y < b.y + b.height + 18
-  )) state.player = { ...state.player, position: { ...base.player.position } }
-  return state
+  ))) state.player = { ...state.player, position: { ...base.player.position } }
+  return state.phase === 'disaster' ? startDisaster(state) : state
+}
+
+function validDistrict(s: GameState) {
+  const d = s.district
+  const unique = (xs: unknown[]) => Array.isArray(xs) && new Set(xs).size === xs.length
+  const count = (v:number) => Number.isSafeInteger(v) && v >= 0
+  if (!d || !isOneOf(d.night, NIGHT_STAGES) || !unique(d.searched) || !d.searched.every(isSite) ||
+      !unique(d.taken) || !d.taken.every(id => d.searched.includes(id)) ||
+      !unique(d.roads) || !d.roads.every(id => districtMap.roads.some(r => r.id === id)) ||
+      !count(d.medicineUsed) || !d.bag || !CARGO.every(id => count(d.bag[id]))) return false
+  const {x,y} = s.player.position
+  if (d.room !== null && (s.mode !== 'district' || !(isSite(d.room) || d.room === 'bridge' || d.room === 'passage') ||
+    x < roomBounds.x || x > roomBounds.right || y < roomBounds.y || y > roomBounds.bottom)) return false
+  if (d.searchUntil !== null && (!isSite(d.room) || !near(s.player.position,desk) || d.searched.includes(d.room) ||
+    !isFiniteNumber(d.searchUntil) || d.searchUntil <= s.clock.absoluteMinutes || d.searchUntil > s.clock.absoluteMinutes+20)) return false
+  if (d.calledAt !== null && (!isFiniteNumber(d.calledAt) || d.calledAt < 0 || d.calledAt > s.clock.absoluteMinutes)) return false
+  if (d.night === 'before') return s.phase === 'preparation' && !s.flags.disasterStarted && !s.flags.gateSealed &&
+    d.loss === null && d.calledAt === null
+  if (!s.flags.disasterStarted || !d.loss || ![d.loss.food,d.loss.water,d.loss.power,d.loss.injury].every(count)) return false
+  if (d.night === 'sealed') return !!s.flags.gateSealed && s.phase !== 'preparation' && s.phase !== 'disaster'
+  const sela = s.characters.find(c => c.id === 'sela')
+  if (!sela || (d.night === 'outside' && sela.active) ||
+      (d.night !== 'outside' && d.night !== 'returning' && !sela.active)) return false
+  if (s.flags.gateSealed || s.phase !== 'disaster' || s.clock.day < 0 || d.searchUntil !== null || (d.calledAt === null) !== (d.night === 'outside')) return false
+  if (s.currentEvent && (s.currentEvent.id !== 'disaster.day0' || d.night !== 'outside')) return false
+  return d.room === (d.night === 'passage' ? 'passage' : d.night === 'seal' ? 'bunker' : null)
 }
 
 function validWorld(s: GameState) {
   if (!Object.keys(initialGameState).every(key => Object.prototype.hasOwnProperty.call(s, key))) return false
-  if (!isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
+  if (!validDistrict(s) || !isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
       !Array.isArray(s.inactiveBuildings) || !s.inactiveBuildings.every(isBuildingState)) return false
   if (!Object.keys(initialGameState.flags).every(key => typeof s.flags[key] === 'boolean')) return false
   const { absoluteMinutes, day, minuteOfDay, timeScale } = s.clock
@@ -226,12 +261,23 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     if (version > SAVE_SCHEMA_VERSION || (isRecord(state) && isFiniteNumber(state.schemaVersion) && state.schemaVersion > SAVE_SCHEMA_VERSION))
       return failure('future', '存档版本更高，已保留原档')
     const versions = [data.contentVersion, isRecord(state) ? state.contentVersion : undefined]
-    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0'))
+    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0'))
       return failure('future', '未知内容版本，已保留原档')
     if (!isFiniteNumber(data.savedAt) || !hasStateShape(state) ||
         versions.some(v => v !== undefined && !isString(v)) ||
         (state.schemaVersion !== undefined && state.schemaVersion !== version)) return invalid
     if (version === 1 && (!state.buildings.length || !state.characters.length || !state.phase || !state.flags)) return invalid
+    if (version === 2) {
+      if (state.schemaVersion !== 2 || data.worldSeed !== state.worldSeed || versions.some(v => v !== '0.2.0') ||
+          !Object.keys(initialGameState).every(k => k === 'district' || Object.hasOwnProperty.call(state,k)) ||
+          !Array.isArray(state.inactiveBuildings) || !state.inactiveBuildings.every(isBuildingState)) return invalid
+      const active = state.mode === 'district'
+      const city = active ? state.buildings : state.inactiveBuildings
+      const region = active ? state.inactiveBuildings : state.buildings
+      if (city.length !== 9 || !initialGameState.buildings.filter(b => !['tower','property','water','substation'].includes(b.kind))
+        .every(b => city.some(old => old.id === b.id && old.kind === b.kind)) ||
+        !initialGameState.inactiveBuildings.every(b => region.some(old => old.id === b.id && old.kind === b.kind))) return invalid
+    }
     if (!legacy && (versions.some(v => v !== CONTENT_VERSION) || data.worldSeed !== state.worldSeed)) return corrupt
     const world = legacy ? migrateLegacy(state) : state
     if (!validWorld(world)) return invalid
@@ -272,7 +318,7 @@ export function continueGame(): LoadResult {
 export function hasSave() { return continueGame().ok }
 
 export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'primary', overwrite = false): SaveResult {
-  if (slot !== 'interrupt' && (!state.player.alive || state.enemies.length > 0))
+  if (slot !== 'interrupt' && isUnsafe(state))
     return { ok: false, code: 'unsafe', message: '危险中只能保存中断快照' }
   try {
     const storage = window.localStorage

@@ -1,9 +1,9 @@
-# 《雪停之前》首个可玩版本内容 ID 清单 v0.2.0
+# 《雪停之前》首个可玩版本内容 ID 清单 v0.3.0
 
 ## 1. 版本
 
 ```text
-contentVersion: 0.2.0
+contentVersion: 0.3.0
 ```
 
 本清单用于冻结首个可玩版本的内容标识。文案和数值可以调整，已发布 ID 的含义不能改变。
@@ -170,6 +170,7 @@ injured_driver
 
 ```text
 district.bunker
+district.garage
 district.residential_tower_a
 district.residential_tower_b
 district.cafe
@@ -188,6 +189,16 @@ region.logistics_corridor
 region.high_energy_facility
 ```
 技术兼容映射保留旧版本的 `settlement.*` 前缀。新内容、存档和日志统一使用 `district.*`，迁移层负责把旧地点 ID 解析到新的城市小区地点。
+
+### 6.1 M2 城区
+
+地点清单也包含后续预留项。当前可进入的十二处由 `STATIONS` 登记，另有加油站室外油桶。室内以建筑 kind 标识，`bridge` 为屋顶，`passage` 为 B1。下列是交互命令和存档阶段，沿用 `disaster.enter_shelter` 确认收到塞拉的无线电，需另行走完救援与封门。
+
+```text
+sites bunker garage tower property cafe supermarket pharmacy hospital factory substation water checkpoint
+actions enter leave climb downWest downEast search cancel take watch signal descend cross seal retreat camp
+night before outside returning escort passage seal sealed
+```
 
 ## 7. 设施 ID
 

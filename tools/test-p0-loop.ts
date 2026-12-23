@@ -1,3 +1,4 @@
+import { evacuate } from './night-route'
 import { chooseEvent, interact, resetGame, type GameState } from '../src/domain'
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -9,14 +10,14 @@ function at(state: GameState, x: number, y: number): GameState {
 }
 
 function reachShelter(state: GameState): GameState {
-  let next = at(state, 835, 650)
+  let next = state
   for (let index = 0; index < 7; index += 1) {
     if (!next.currentEvent) next = interact(next, 'district.bunker')
     const choice = next.currentEvent?.choices.find(item => !item.disabled)
     assert(choice, `preparation day ${next.prepDay} must expose an enabled choice`)
     next = chooseEvent(next, next.prepDay === -2 ? 'prep2.defer_vehicle' : choice.id)
     next = chooseEvent(interact(next, 'district.bunker'), 'prep.rest')
-    if (next.currentEvent?.id === 'disaster.day0') next = chooseEvent(next, 'disaster.enter_shelter')
+    if (index === 6) next = evacuate(next)
   }
   return next
 }

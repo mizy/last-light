@@ -1,3 +1,4 @@
+import { evacuate } from './night-route'
 import { strict as assert } from 'node:assert'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -150,7 +151,7 @@ assert(brokenBackup.ok && brokenBackup.message.includes('备份损坏'))
 console.log('Storage: v1 fixture, migration protection, versions, 3 slots, quota rollback, invalid interrupt/backup OK')
 
 const at = (s: GameState, x: number, y: number) => ({ ...s, player: { ...s.player, position: { x, y } } })
-const shelter = chooseEvent(after(home, 8 * 1440), 'disaster.enter_shelter')
+const shelter = evacuate(after(home, 8 * 1440))
 const radio = chooseEvent(interact(shelter, 'district.bunker'), 'shelter1.check_radio')
 const refused = chooseEvent(interact(radio, 'district.bunker'), 'eve.refuse')
 const departure = chooseEvent(interact(at(refused, 1525, 170)), 'expedition.prepare.radio')

@@ -1,7 +1,11 @@
 import type { GameMode, Vec2 } from './types'
 
+import { districtMap } from './district-map'
+import { bridgeBoxes, roomBounds, roomBoxes, snowBlock, type DistrictState } from './district'
+
 type CollisionState = {
   mode: GameMode
+  district?: DistrictState
   player: { position: Vec2 }
   buildings: ReadonlyArray<{ id: string; kind: string; position: Vec2; repaired?: boolean }>
 }
@@ -15,12 +19,14 @@ const buildingSize: Record<string, { width: number; height: number }> = {
 
 export function getMapBounds(mode: GameMode) {
   return mode === 'district'
-    ? { x: 70, y: 70, right: 1600, bottom: 885 }
+    ? { x: districtMap.river.width + 18, y: 70, right: 1600, bottom: 1150 }
     : { x: 45, y: 80, right: 1550, bottom: 980 }
 }
 
 export function getBuildingCollisionBoxes(state: CollisionState): CollisionBox[] {
-  return state.buildings.flatMap(building => {
+  const room = state.district?.room
+  if (room) return room === 'bridge' || room === 'passage' ? bridgeBoxes : roomBoxes
+  const boxes = state.buildings.flatMap(building => {
     const { x, y } = building.position
     if (building.kind === 'garage' || building.kind === 'pharmacy') {
       const shop = building.kind === 'pharmacy'
@@ -31,6 +37,8 @@ export function getBuildingCollisionBoxes(state: CollisionState): CollisionBox[]
     const size = buildingSize[building.kind] ?? { width: 86, height: 68 }
     return { id: building.id, x: building.position.x - size.width / 2, y: building.position.y - size.height / 2, ...size }
   })
+  if (state.mode === 'district' && state.district?.loss) boxes.push(snowBlock)
+  return boxes
 }
 
 function circleIntersectsBox(point: Vec2, radius: number, box: CollisionBox) {
@@ -40,7 +48,7 @@ function circleIntersectsBox(point: Vec2, radius: number, box: CollisionBox) {
 }
 
 export function resolvePlayerPosition(state: CollisionState, candidate: Vec2, radius = 18): Vec2 {
-  const bounds = getMapBounds(state.mode)
+  const bounds = state.district?.room ? roomBounds : getMapBounds(state.mode)
   const bounded = { x: Math.max(bounds.x, Math.min(bounds.right, candidate.x)), y: Math.max(bounds.y, Math.min(bounds.bottom, candidate.y)) }
   if (state.mode !== 'district') return bounded
   const boxes = getBuildingCollisionBoxes(state)

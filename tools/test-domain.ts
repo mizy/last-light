@@ -1,3 +1,4 @@
+import { evacuate } from './night-route'
 import { createWorldSnapshot, getNearbyInteractions, interact, chooseEvent, resetGame, retreatAfterDefeat, togglePause, type GameState } from '../src/domain'
 import { BACKUP_SAVE_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION, hasSave, loadGame, saveGame } from '../src/storage'
 
@@ -25,7 +26,7 @@ for (let index = 0; index < 7; index += 1) {
   if (!state.currentEvent) state = interact(state, 'district.bunker')
   state = chooseFirst(state)
   state = chooseEvent(interact(state, 'district.bunker'), 'prep.rest')
-  if (state.currentEvent?.id === 'disaster.day0') state = chooseEvent(state, 'disaster.enter_shelter')
+  if (index === 6) state = evacuate(state)
   if (state.prepDay < -1) state = interact(state, 'district.bunker')
 }
 assert(state.phase === 'shelter', 'preparation must transition to shelter after disaster')
@@ -140,7 +141,7 @@ Object.defineProperty(baseWindow, 'localStorage', { configurable: true, value: o
 mockStorage.clear()
 let flow = resetGame()
 const bunker = { x: 835, y: 650 }
-flow = at(flow, bunker.x, bunker.y)
+flow = at(flow, bunker.x, 712)
 for (let index = 0; index < 7; index += 1) {
   if (!flow.currentEvent) flow = interact(flow, 'district.bunker')
   const choice = flow.currentEvent?.choices.find(item => !item.disabled)
@@ -148,7 +149,7 @@ for (let index = 0; index < 7; index += 1) {
   if (flow.prepDay === -2) flow = chooseEvent(flow, 'prep2.defer_vehicle')
   else flow = chooseEvent(flow, choice.id)
   flow = chooseEvent(interact(flow, 'district.bunker'), 'prep.rest')
-  if (flow.currentEvent?.id === 'disaster.day0') flow = chooseEvent(flow, 'disaster.enter_shelter')
+  if (index === 6) flow = evacuate(flow)
 }
 flow = interact(at(flow, bunker.x, bunker.y + 50), 'district.bunker')
 flow = chooseEvent(flow, 'shelter1.check_radio')
