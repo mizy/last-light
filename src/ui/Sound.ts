@@ -75,7 +75,7 @@ function soundscape(ctx:AudioContext) {
     wind.level.gain.setTargetAtTime(outdoors?(storm?.38:.16):.031,now,.13)
     for(const v of [generator,rotor]){
       v.pan.pan.setTargetAtTime(motor.pan,now,.12)
-      v.level.gain.setTargetAtTime(s.backupPower&&(s.ward||s.room==='substation')?motor.gain*(v===generator?.21:.075):0,now,.14)
+      v.level.gain.setTargetAtTime(s.generatorRunning&&(s.ward||s.room==='substation')?motor.gain*(v===generator?.21:.075):0,now,.14)
     }
     const same=prior&&prior.playing&&!prior.muted&&prior.s.room===s.room&&prior.s.mode===s.mode&&!!prior.s.yard===!!s.yard
     if(!same) foot=0

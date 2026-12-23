@@ -63,6 +63,30 @@ export async function runShelterRoute({page,route,x,y,action,photo,auto,click,re
     const desk=async label=>{await action('操作值班台'); await click(label)}
     await desk(/检修发电机/); await desk(/提前启用医疗室/); await desk(/修理房车/); await desk(/与伊芙同行/)
     await y(182); await photo('ward')
+    if(process.env.M6_BATTERY) {
+      const sample=async label=>{
+        await page.getByText(label).first().waitFor()
+        await page.waitForTimeout(2000)
+        const {motorLevels,state}=await page.evaluate(()=>window.measure())
+        assert.equal(state,'running')
+        assert.equal(motorLevels.length,2)
+        return {motorLevels,resources:(await auto()).resources}
+      }
+      const on=await sample(/发电中/)
+      assert(on.resources.fuel>0 && on.motorLevels.every(g=>g>.001))
+      await y(296); await action('出门')
+      for(let day=4;day<45 && (await auto()).resources.fuel>0;day++) await wait(day)
+      await entry()
+      const battery=await sample(/蓄电供电/)
+      assert(!battery.resources.fuel && battery.resources.power>0 && battery.motorLevels.every(g=>g<.00001))
+      await photo('battery')
+      await json('battery.json',await read('save'))
+      await reload('sealed')
+      const restored=await sample(/蓄电供电/)
+      assert(restored.motorLevels.every(g=>g<.00001))
+      record('燃料耗尽后照明保留，53 和 107 Hz 两路机组增益均归零，强刷后仍静止')
+      return {on,battery,restored}
+    }
     if (process.env.M3_TOUCH==='1') {
       await page.setViewportSize({width:844,height:390})
       await photo('ward-landscape')

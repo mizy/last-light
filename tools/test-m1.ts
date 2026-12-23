@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  chooseEvent, commandCompanion, createWorldSnapshot, getNearbyInteractions, interact, movePlayer, resetGame, resumeFromPause,
+  chooseEvent, commandCompanion, createWorldSnapshot, getNearbyInteractions, getValidChoices, interact, movePlayer, resetGame, resumeFromPause,
   retreatAfterDefeat, setPausedBy, stepSimulation, type GameState,
 } from '../src/domain'
 import {
@@ -91,6 +91,47 @@ Object.defineProperty(globalThis, 'window', { value: { localStorage: {
   },
   removeItem(key: string) { db.delete(key) },
 } } })
+// Valid content IDs alone do not authorize a different day, place or disabled option.
+for(const legal of [inspect,again,noMaterials,disaster]) {
+  const danger=legal===disaster
+  const slot=danger?'interrupt':'primary'
+  const key=danger?INTERRUPT_KEY:SAVE_KEY
+  if(danger) assert(saveGame(again,100).ok)
+  assert(saveGame(legal,101,slot).ok)
+  const raw=db.get(key)!
+  const backup=db.get(SAVE_KEY)!
+  db.set(BACKUP_SAVE_KEY,backup)
+  const valid=readSlot(slot)
+  assert(valid.ok)
+  const active=resumeFromPause(valid.state)
+  assert.notEqual(chooseEvent(active,getValidChoices(active)[0].id),active)
+  const invalid=structuredClone(legal)
+  invalid.currentEvent!.choices[0].id='upgrade.medical'
+  assert.equal(chooseEvent(invalid,'upgrade.medical'),invalid)
+  assert.deepEqual(getValidChoices(invalid),[])
+  const bad=JSON.parse(raw)
+  bad.state.currentEvent=invalid.currentEvent
+  db.set(key,JSON.stringify(bad))
+  assert(!readSlot(slot).ok)
+  const restored=continueGame()
+  assert(restored.ok && restored.source===(danger?'primary':'backup'))
+  assert.deepEqual(restored.state.currentEvent,(danger?again:legal).currentEvent)
+  assert.equal(db.get(BACKUP_SAVE_KEY),backup)
+  db.clear()
+}
+for(const invalid of [
+  {...inspect,player:{...inspect.player,position:{x:655,y:495}}},
+  {...inspect,flags:start.flags},
+  {...start,currentEvent:disaster.currentEvent},
+  {...dawn,currentEvent:inspect.currentEvent},
+  {...noMaterials,resources:dawn.resources},
+  {...disaster,currentEvent:again.currentEvent},
+]){
+  assert(!saveGame(invalid,123,'slot1',true).ok)
+  assert.equal(chooseEvent(invalid,invalid.currentEvent!.choices[0].id),invalid)
+}
+console.log('Review · event location, date, disabled choices, disaster and intact backup fallback OK')
+
 const v1 = readFileSync('tools/fixtures/save-v1.json', 'utf8')
 db.set(SAVE_KEY, v1)
 const old = loadGame()

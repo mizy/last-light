@@ -108,6 +108,34 @@ const stealth=choose(warehouse,'region.logistics.warehouse.stealth')
 const work=at(stealth,500,700)
 const workshop=choose(work,'region.logistics.workshop.repair_power')
 const camp=at(workshop,900,380)
+const intimidate='region.logistics.raider_camp.intimidate'
+const possible=(s:GameState)=>s.currentEvent!.choices.some(c=>c.id===intimidate&&!c.disabled)
+const withdrawn=commandCompanion(camp,'return')
+assert(!possible(interact(withdrawn)))
+let nearCamp=commandCompanion(withdrawn,'follow')
+for(let i=0;i<110;i++) nearCamp=tick(nearCamp,.1)
+const ready=restore(interact(nearCamp))
+assert(possible(ready))
+const mark=chooseEvent(ready,intimidate)
+assert(mark.flags.raiderHostile && mark.settlement.threat>ready.settlement.threat)
+assert.equal(chooseEvent(mark,intimidate),mark)
+const buddy=nearCamp.party[0]
+for(const invalid of [
+  commandCompanion(nearCamp,'return'),commandCompanion(nearCamp,'guard'),
+  {...nearCamp,party:[{...buddy,position:{x:982,y:380}}]},
+  {...nearCamp,party:[{...buddy,health:0}]},
+  {...nearCamp,party:[{...buddy,active:false}]},
+  {...nearCamp,party:[{...buddy,alive:false}]},
+  {...nearCamp,field:{...nearCamp.field,companionDown:1}},
+]){
+  const offered=interact(invalid)
+  assert(!possible(offered))
+  assert.equal(chooseEvent(offered,intimidate),offered)
+  const stale={...invalid,currentEvent:ready.currentEvent}
+  assert.equal(chooseEvent(stale,intimidate),stale)
+  assert(!saveGame(stale,321,'interrupt').ok)
+}
+console.log('Review · camp presence, follow, guard, return, fallen and stale submission OK')
 const quiet=choose(camp,'region.logistics.raider_camp.food')
 assert(!quiet.flags.raiderHostile)
 const driver=choose(at(quiet,1200,700),'region.logistics.parking.rescue_driver')
@@ -138,7 +166,17 @@ assert.equal(choose(at(home,835,148),'expedition.prepare.relay').mode,'relay')
 console.log('All entrances, transport, toll, diplomacy, driver, clue, lab exposure, escrow, treatment and four upgrades passed')
 
 const dogs=restore(choose(warehouse,'region.logistics.warehouse.combat'))
-assert.equal(createWorldSnapshot(dogs).foes.length,3)
+const tracked={...dogs,field:{...dogs.field,target:{x:44,y:21}},enemies:dogs.enemies.map(e=>({...e,aim:{x:32,y:16}}))}
+const projection=createWorldSnapshot(tracked)
+assert.equal(projection.foes.length,3)
+assert.deepEqual(Object.keys(projection.combat).sort(),['cooldown','flash','muzzle','target'])
+assert(!('attackCooldown' in projection.foes[0]))
+assert.notEqual(projection.foes,tracked.enemies)
+assert.notEqual(projection.foes[0],tracked.enemies[0])
+assert.notEqual(projection.foes[0].position,tracked.enemies[0].position)
+assert.notEqual(projection.foes[0].aim,tracked.enemies[0].aim)
+assert.notEqual(projection.combat.target,tracked.field.target)
+assert.notEqual(projection.upgrades,tracked.bunkerUpgrades)
 assert(!saveGame(dogs).ok)
 const original=JSON.stringify(dogs)
 const first=attack(dogs,'ranged')

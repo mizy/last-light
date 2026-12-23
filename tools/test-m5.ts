@@ -5,15 +5,16 @@ import {
   facilities, fieldAction, interact, isUnsafe, movePlayer, patientPlace, posts, resetGame,
   resumeFromPause, station, stepSimulation, togglePause, validFinale, type GameState, type Plan,
 } from '../src/domain'
-import { SAVE_KEY, readSlot, saveGame, pastEndings, continueGame, type ReadSlot } from '../src/storage'
+import { archiveEnding, SAVE_KEY, readSlot, saveGame, pastEndings, continueGame, type ReadSlot } from '../src/storage'
 
 const db=new Map<string,string>()
+let blocked=''
 let full=false
 Object.defineProperty(globalThis,'window',{value:{localStorage:{
   get length(){return db.size},key:(i:number)=>[...db.keys()][i]??null,
   getItem:(k:string)=>db.get(k)??null,removeItem:(k:string)=>db.delete(k),
   setItem(k:string,v:string) {
-    if(full) throw new DOMException('full','QuotaExceededError')
+    if(full||k===blocked) throw new DOMException('full','QuotaExceededError')
     db.set(k,v)
   }
 }}})
@@ -204,3 +205,38 @@ db.set(SAVE_KEY,JSON.stringify(broken))
 assert(!readSlot('primary').ok && !saveGame(fresh,310).ok)
 assert.equal(db.get(SAVE_KEY),JSON.stringify(broken))
 console.log('M5 · day 7, postponement, visits, two endings, older runs, wrong slot, quota and protected migration OK')
+
+// Fail the named write after the old archive has already been staged.
+db.clear()
+assert(archiveEnding(open,410).ok)
+assert(saveGame(second,420).ok)
+const originalEntries=[...db]
+blocked='last-light-archiveOpen'
+for(let retry=0;retry<2;retry++){
+  assert(!archiveEnding(second,421).ok)
+  const newGame=saveGame(fresh,422,'primary',true)
+  assert(!newGame.ok && newGame.code==='archive')
+  assert.deepEqual([...db],originalEntries)
+}
+blocked=''
+const completed=continueGame()
+assert(completed.ok && completed.source==='primary' && completed.state.flags.completed)
+assert(archiveEnding(completed.state,423).ok)
+const once=[...db]
+assert(archiveEnding(completed.state,424).ok)
+assert(archiveEnding(open,425).ok)
+assert.deepEqual([...db],once)
+assert.equal(pastEndings().length,1)
+assert(saveGame(fresh,426,'primary',true).ok)
+assert.equal(read('archiveOpen').worldSeed,second.worldSeed)
+assert.equal(read(pastEndings()[0]).worldSeed,open.worldSeed)
+db.clear()
+assert(saveGame(closed,430,'interrupt').ok)
+blocked='last-light-archiveClosed'
+assert(!saveGame(fresh,431,'primary',true).ok)
+assert.equal(read('interrupt').worldSeed,closed.worldSeed)
+blocked=''
+assert(saveGame(fresh,432,'primary',true).ok)
+assert.equal(read('archiveClosed').worldSeed,closed.worldSeed)
+assert(!read('archiveClosed').paused)
+console.log('Review · named quota, pending interrupt, retry, idempotent archives, rollback and restart OK')

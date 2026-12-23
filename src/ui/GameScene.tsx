@@ -3,7 +3,7 @@ import {
   CONTENT_VERSION, inYard, posts, CREW, crewName, planNames, tasks, fieldAction, capacity, payload, fieldCover, gateways, canDepart, ORDERS, commandCompanion, CARGO, cargoNames, isUnsafe, manageCargo, lossText, weather, roomHint, knownBuildings,
   districtGoal, districtMap, snowBlock, preparationStatus, roomBoxes, bridgeBoxes, isSite,
   type CargoCommand, type Cargo, attack, createWorldSnapshot, formatGameTime, interact, movePlayer, stepSimulation, resumeFromPause, isAtHome, getLocation, chooseEvent, resetGame, setPausedBy, retreatAfterDefeat, type ChoiceId, type GameState } from '../domain'
-import { pastEndings, continueGame, readSlot, MANUAL_SLOTS, saveGame, type LoadResult, type ReadSlot, type SaveSlot } from '../storage'
+import { archiveEnding, pastEndings, continueGame, readSlot, MANUAL_SLOTS, saveGame, type LoadResult, type ReadSlot, type SaveSlot } from '../storage'
 import { loadSettings, saveSettings } from '../settings'
 import { ShelterPanel } from './ShelterPanel'
 import { SettingsPanel, EventPanel, DefeatPanel } from './Menus'
@@ -31,13 +31,19 @@ const slots: Record<ReadSlot, string> = {
 const inCombat = (s: GameState) => s.finale.live || s.enemies.length > 0 || s.field.breach > 0
 const team = (s: GameState) => ['主角', ...(s.mode !== 'district' ? s.party : s.characters)
   .filter(c => c.joined && c.alive && c.id===s.shelter.companion && s.shelter.order!=='return').map(c => c.name)].join('、')
-const archiveSlot = (s: GameState) => s.flags.settlementEntryOpen ? 'archiveOpen' : s.flags.settlementEntryClosed ? 'archiveClosed' : 'archiveSignal'
 
 export function GameScene() {
   const [state, render] = useState(resetGame)
   const [playing, setPlaying] = useState(false)
   const [menu, setMenu] = useState<Menu>(null)
   const [status, setStatus] = useState('')
+  const [archiveError,setArchiveError]=useState('')
+  const keepEnding=(s:GameState)=>{
+    const result=archiveEnding(s)
+    setArchiveError(result.ok?'':result.message)
+    if(!result.ok) setStatus('通关档写入失败。可在暂停菜单重试。'+result.message)
+    return result.ok
+  }
   const [settings, setSettings] = useState(loadSettings)
   const latest = useRef(state)
   const keys = useRef(new Set<string>())
@@ -70,8 +76,16 @@ export function GameScene() {
     return result.ok
   }
   const start = () => {
+    if(latest.current.flags.completed && !keepEnding(latest.current)) return
     const fresh = { ...resetGame(), worldSeed: crypto.getRandomValues(new Uint32Array(4)).join('-') }
-    if (!write(fresh, 'primary', true) && !window.confirm('无法写入新自动档。仍要开始吗？关闭页面前请另存到可用的手动槽。')) return
+    const saved=saveGame(fresh,Date.now(),'primary',true)
+    if(!saved.ok && saved.code==='archive'){
+      setArchiveError(saved.message)
+      return
+    }
+    if(!saved.ok && !window.confirm(saved.message+' 仍要开始吗？关闭页面前请另存到可用的手动槽。')) return
+    setStatus(saved.ok?'自动安全点已保存':saved.message)
+    setArchiveError('')
     resetView()
     publish(fresh)
     setMenu(null)
@@ -79,11 +93,14 @@ export function GameScene() {
   }
   const load = (result: LoadResult) => {
     if (!result.ok) { setStatus(result.message); return }
+    if(latest.current.flags.completed && archiveError && !keepEnding(latest.current)) return
     resetView()
     publish(result.state)
     setPlaying(true)
     setMenu(null)
     setStatus(result.message)
+    setArchiveError('')
+    if(result.state.flags.completed) keepEnding(result.state)
   }
   const toTitle = () => {
     const current = latest.current
@@ -110,11 +127,8 @@ export function GameScene() {
     } else if (safe || isUnsafe(before)) {
       if (transfer) write(next, 'interrupt')
       const saved = write(next, 'primary')
-      if (next.flags.completed && !before.flags.completed) {
-        const archived = saveGame(next, Date.now(), archiveSlot(next))
-        if (!archived.ok) setStatus(archived.message)
-        else if (saved) setStatus('已保留通关档案与安全点')
-      }
+      if (next.flags.completed && !before.flags.completed && keepEnding(next) && saved)
+        setStatus('已保留通关档案与安全点')
     }
   }
   const pause = () => publish(setPausedBy(latest.current, 'manual'))
@@ -324,6 +338,10 @@ export function GameScene() {
           <div className="eyebrow">{formatGameTime(state.clock)}　/　{getLocation(state)}</div>
           <h2>{state.pausedBy === 'visibility' ? '中断已暂停' : '已暂停'}</h2>
           <button className="primary" onClick={resume}>继续游戏</button>
+          {state.flags.completed && archiveError && <>
+            <p role="alert">通关档待保存。{archiveError}</p>
+            <button onClick={()=>{if(keepEnding(latest.current)) setStatus('已保留通关档案')}}>重试归档</button>
+          </>}
           <button disabled={isUnsafe(state)} onClick={() => setMenu('save')}>{isUnsafe(state) ? state.enemies.length ? '战斗中仅保留中断快照' : '仅保留中断快照' : '保存游戏'}</button>
           <button onClick={() => setMenu('load')}>读档</button>
           <button onClick={() => setMenu('settings')}>设置</button>
@@ -338,6 +356,7 @@ export function GameScene() {
     {menu === 'new' && <div className="backdrop"><section role="dialog" className="panel">
       <h2>开始新的旅程？</h2>
       <p>从灾前第七天重新开始，更新自动档与中断进度。手动槽和通关记录保留。</p>
+      {archiveError && <p role="alert">通关档待保存。{archiveError} 释放空间后再次确认可重试归档。</p>}
       <button className="primary" onClick={start}>确认新游戏</button><button onClick={close}>取消</button>
     </section></div>}
     {menu === 'ledger' && <ShelterPanel state={state} close={close}
@@ -374,7 +393,7 @@ function SlotMenu({ saving, onClose, onLoad, onSave }: {
           else if (manual && !result.ok && result.code === 'missing') onSave(manual, false)
           else if (manual) setConfirm(manual)
         }}>
-          <strong>{slots[slot] ?? (slot.startsWith('archiveOpen.')?'往期通关 · 开放':'往期通关 · 封闭')}</strong>
+          <strong>{slots[slot] ?? (slot.startsWith('archiveOpen.')?'往期通关 · 开放':slot.startsWith('archiveClosed.')?'往期通关 · 封闭':'往期通关 · 观望')}</strong>
           {result.ok ? <>
             <small>{formatGameTime(result.state.clock)} · {getLocation(result.state)} · {team(result.state)}</small>
             <small>{roomHint(result.state)}</small>

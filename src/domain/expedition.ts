@@ -95,6 +95,10 @@ export function nodeEvent(s:GameState):ActiveEvent|null {
   const n=s.buildings.find(b=>b.id===exp.currentNode)
   if(!n || n.looted || Math.hypot(n.position.x-s.player.position.x,n.position.y-s.player.position.y)>=82) return null
   const carried=exp.carried
+  const sela=s.party[0]
+  const present=s.shelter.order==='follow' && s.shelter.companion==='sela' && sela?.id==='sela' &&
+    sela.joined && sela.active && sela.alive && sela.health>0 && !s.field.companionDown &&
+    Math.hypot(sela.position.x-n.position.x,sela.position.y-n.position.y)<82
   const event=(body:string,choices:EventChoice[]):ActiveEvent=>({
     id:n.kind==='logistics'?'region.logistics':exp.currentNode,title:n.name,
     body:patrolSites.includes(exp.currentNode)?body+'正面交火时噪音达 3，会引来持续 30 秒的犬群追击。':body,
@@ -116,7 +120,7 @@ export function nodeEvent(s:GameState):ActiveEvent|null {
     case 'region.logistics.raider_camp':return event('两名流寇和头目瞄准了路口。交涉、潜行或借货箱靠近。',[
       {id:'region.logistics.raider_camp.food',label:'交出食物谈判',detail:'食物 −4，敌意降低',disabled:carried.food<4},
       {id:'region.logistics.raider_camp.ammunition',label:'交出弹药买路',detail:'弹药 −2，换实验区口信',disabled:carried.ammunition<2},
-      {id:'region.logistics.raider_camp.intimidate',label:'让塞拉出面',detail:'亮出标记，会暴露地堡',disabled:s.party[0]?.id!=='sela'||!s.party[0].health},
+      {id:'region.logistics.raider_camp.intimidate',label:'让塞拉出面',detail:present?'亮出标记，会暴露地堡':'需要塞拉能行动并跟随到营地。可暂时离开等她赶来',disabled:!present},
       {id:'region.logistics.raider_camp.stealth',label:'潜入绕过',detail:'时间 +3 小时'},
       {id:'region.logistics.raider_camp.combat',label:'战斗',detail:'击倒头目，敌意上升'}])
     case 'region.logistics.parking':return event('司机被困在驾驶室，手里攥着实验区的旧路线图。',[

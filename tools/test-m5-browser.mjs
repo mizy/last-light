@@ -99,7 +99,49 @@ export async function finishChapter({page,route,x,y,action,photo,auto,click,read
   await click(/抄下频率/)
   assert(!(await auto()).flags.completed)
   await action('进入 地堡')
+  const quota=process.env.M5_QUOTA
+  if(quota) {
+    // Fail only the dedicated write. The autosave and interrupt use real browser storage.
+    await page.evaluate(slot=>{
+      const write=Storage.prototype.setItem
+      Storage.prototype.setItem=function(key,value){
+        if(key==='last-light-'+slot) throw new DOMException('quota','QuotaExceededError')
+        return write.call(this,key,value)
+      }
+      window.releaseQuota=()=>{Storage.prototype.setItem=write}
+    },arch)
+  }
   await click(open?/开放聚落/:/封闭地堡/)
+  if(quota) {
+    const safe=await read('save')
+    assert(safe.state.flags.completed)
+    assert.equal(await read(arch),null)
+    await click('暂停')
+    await click('重试归档')
+    await photo('quota')
+    assert.equal(await read(arch),null)
+    if(quota==='resume'){
+      await click('返回标题')
+      await click('开始新游戏')
+      await click('确认新游戏')
+      await page.getByRole('alert').filter({hasText:/通关档待保存/}).waitFor()
+      await photo('protected')
+      assert.deepEqual(await read('save'),safe)
+      assert.equal(await read(arch),null)
+      // A fresh document removes the quota fault. Select the completed safe point.
+      await page.reload()
+      await click('读档')
+      await click(/自动安全点/)
+    } else {
+      await page.evaluate(()=>window.releaseQuota())
+      await click('重试归档')
+      await click('继续游戏')
+    }
+    await page.locator('.survey').waitFor()
+    assert.deepEqual((await read(arch)).state,safe.state)
+    await photo('recovered')
+    record(arch+' · 写入不足、保留自动档、'+(quota==='resume'?'阻止重开后重载自动档补写':'暂停重试归档')+'成功')
+  }
   const saved=await read(arch)
   assert(saved.state.flags.completed && saved.state.phase==='summary')
   assert.equal(saved.state.flags.settlementEntryOpen,open)

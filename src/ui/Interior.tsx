@@ -137,7 +137,7 @@ function Infirmary({snapshot:s}: {snapshot:WorldSnapshot}) {
   const occupied=s.patients.filter(p=>p.place==='医疗区').length
   return <group>
     <WardTrim clinic={s.clinic}/>
-    <group position={[2.71,1.24,-3.11]} scale={.67}><Motor pump={false} online={s.backupPower}/></group>
+    <group position={[2.71,1.24,-3.11]} scale={.67}><Motor pump={false} online={s.generatorRunning}/></group>
     {s.upgrades.gate && [-1,1].map(i=><Block key={i} at={[i*.88,.48,3.19]} size={[.34,.96,.38]} color="#c68948"/>)}
     {s.upgrades.workshop && <group position={[.7,.45,-3.1]}>
       <Block at={[0,0,0]} size={[1.3,.76,.63]} color="#b77f46"/>
@@ -151,7 +151,7 @@ function Infirmary({snapshot:s}: {snapshot:WorldSnapshot}) {
     <Block at={[2.72,.65,-3.03]} size={[1.42,1.19,.8]} color="#36545a"/>
     {[0,1,2,3].map(i=><Block key={i} at={[2.21+i*.32,.72,-2.6]} size={[.19,.56,.06]}
       color={(i<2?s.backupPower:s.waterOn)?'#77cebe':'#855543'} glow={i<2?s.backupPower:s.waterOn}/>)}
-    <Html center position={[2.72,1.56,-3.03]} zIndexRange={[6,1]}><div className="world-label">{s.backupPower?'供电':'断电'} · {s.waterOn?'净水中':'停泵'}</div></Html>
+    <Html center position={[2.72,1.56,-3.03]} zIndexRange={[6,1]}><div className="world-label">{s.generatorRunning?'发电中':s.backupPower?'蓄电供电':'断电'} · {s.waterOn?'净水中':'停泵'}</div></Html>
     {[-2.7,2.55].map((x,i)=><group key={x}>
       <Block at={[x,.09,i?1.7:.08]} size={[i?2.48:1.53,.02,i?1.26:2.54]} color="#344b50"/>
       {i===1 && occupied<2 && <group position={[x,.18,1.7]}>

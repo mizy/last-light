@@ -1,5 +1,5 @@
 import { finishFirstChapter, evacuate, meetEve, waitDawn } from './night-route'
-import { chooseEvent, interact, resetGame, type GameState } from '../src/domain'
+import { chooseEvent, interact, resetGame, stepSimulation, type GameState } from '../src/domain'
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -42,7 +42,11 @@ assert(state.expedition?.currentNode === 'region.logistics.tollgate', 'the logis
 state = chooseEvent(interact(at(state, 170, 420), 'region.logistics.tollgate'), 'region.logistics.tollgate.clear_road')
 state = chooseEvent(interact(at(state, 500, 220), 'region.logistics.warehouse'), 'region.logistics.warehouse.stealth')
 state = chooseEvent(interact(at(state, 500, 700), 'region.logistics.workshop'), 'region.logistics.workshop.stealth')
-state = chooseEvent(interact(at(state, 900, 380), 'region.logistics.raider_camp'), 'region.logistics.raider_camp.intimidate')
+state = at(state, 900, 380)
+// The fixture only moves the player. Allow Sela to follow through the actual cover.
+for (let i=0;i<110;i++) state=stepSimulation(state,100)
+state = chooseEvent(interact(state, 'region.logistics.raider_camp'), 'region.logistics.raider_camp.intimidate')
+assert(state.flags.raiderHostile,'Sela must arrive before showing the mark')
 state = chooseEvent(interact(at(state, 1200, 700), 'region.logistics.parking'), 'region.logistics.parking.rescue_driver')
 state = chooseEvent(interact(at(state, 1400, 180), 'region.logistics.exit'), 'region.logistics.exit.evacuate')
 assert(state.mode === 'district' && state.phase === 'return' && state.flags.driverRescued, 'the expedition must return with a concrete outcome')

@@ -75,6 +75,13 @@ pnpm dev
 - v6 内容 0.6.0 在 `readSlot` 中验证后更新为 1.0.0，保留世界版本格式、种子与日期。`tools/fixtures/save-v6.json` 为 M5 独立测试的前院战斗中断。内容版本冲突、未知版本或数据损坏时保留原件。
 - `src/assets/index.ts` 和历史高模供审计，生产入口使用原创实时几何。`vite.config.ts` 只复制应用壳，生成带版本和哈希分包名的 `precache.js`。分区按需执行，首次联网安装服务工作线程时也会预取尚未到达的区域，确保禁网重开。开发服不注册。模型取舍见 [资产审计](docs/generated-assets.md)。
 
+### 1.0.0 异常恢复与重试
+
+- `storage` 和 `ui` 经 `src/domain/index.ts` 查询事件。`validShelterEvent(s)` 按阶段、日期、地点、队伍和现有资源重建本次事件，对照选项顺序、ID 和禁用状态。无当前事件时允许读档，错配时拒读并按已有规则回退。`getValidChoices(s)` 对错配返回空数组，`chooseEvent(s, id)` 再查一次，失效选择原样返回，不结算。营地出面要求塞拉是当前同行人、跟随、在行动中且未倒地，距营地小于 82 地图单位。撤回后可暂时离开，再下达跟随指令，等她到场后重新交涉。
+- `ui` 在通关、续读通关记录、暂停重试和确认重开时调用 `src/storage/index.ts` 的 `archiveEnding(s, Date.now())`。它将已完成的状态解除暂停后存到对应结局槽。同种子同结局在当前或往期已存在时返回原 `savedAt`，不轮换。不同种子轮换失败会撤销本次新增的往期副本。`pastEndings()` 包括旧版观望结局。`readSlot` 保持只读。`saveGame` 覆盖自动档或中断前保护可能丢失的通关记录，确认新游戏还会检查独立中断。补写失败返回 `{ok:false, code:'archive', message}`，UI 停在确认页并保留旧进度。仅 `storage` 写同源存档。
+- `createWorldSnapshot(s)` 返回嵌套只读的 `WorldSnapshot`。`combat` 仅含冷却、枪口、闪光和目标，`foes` 复制呈现字段及坐标。`backupPower` 表示有电，`generatorRunning` 表示机组运行。UI 依次用于照明和机组动画、声音，蓄电供电时保留照明并停机。
+- `src/main.tsx` 在懒加载 `GameScene` 前安装入口错误边界，失败时显示可重载的提示。`Stage` 仍由场景边界处理。仅点击「重新载入」才刷新页面。
+
 ### 本地验证
 
 `pnpm check` 包含领域反例与原主线回归。`pnpm build` 关闭 TypeScript 增量写入。可用 `LAST_LIGHT_OUTPUT`、`LAST_LIGHT_CACHE` 指定独立构建与 Vite 缓存目录。浏览器用例需要已安装的 Chrome 及 Node 可解析的 Playwright（全局安装时通过 `NODE_PATH` 指定模块根目录）。
@@ -100,3 +107,6 @@ M1_REPORT="$HOME/Last-Light-1.0-evidence/local/closed" M1_ROUTE=field DISTRICT_C
 
 - 仅在标题联网后禁网双通关可用 `M1_REPORT="$HOME/Last-Light-1.0-evidence/local/offline" M1_ROUTE=field M5_PLAN=pair M6_OFFLINE=1 node tools/test-m1-browser.mjs`。查验四个区域由 Service Worker 响应，同源两份归档各自可读。
 - `M1_REPORT="$HOME/Last-Light-1.0-evidence/local/tabs" M1_ROUTE=background node tools/test-m1-browser.mjs` 使用临时 Chrome 配置与本机临时端口，要求 Playwright 支持 `connectOverCDP` 的 `noDefaults`。默认焦点模拟会让后台页继续报告可见。此用例关闭模拟，检查四核画质降级、手动恢复精细、独立切页、冻结、音频与安全点。
+
+- 复测归档失败时，在上方开放路线加 `M5_QUOTA=resume`，在封闭路线加 `M5_QUOTA=retry`。前者阻止覆盖并从自动档补写，后者释放模拟限额后在暂停菜单重试。仅专用槽写入被模拟拒绝。`M1_ROUTE=polish` 会单独拦截标题与场景分包并核对每次请求失败。
+- `M1_REPORT="$HOME/Last-Light-1.0-evidence/local/motor" M1_ROUTE=shelter DISTRICT_CASE=accept M6_SAMPLE=1 M6_BATTERY=1 node tools/test-m1-browser.mjs` 在地堡休息至燃料耗尽，比较运行、蓄电和刷新后的机组增益。

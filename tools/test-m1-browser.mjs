@@ -166,9 +166,27 @@ async function originalRoute() {
     [1200,700,'房车停车场',/救援司机/],
     [1400,180,'撤离点',/现在撤离/],
   ]) {
+    if(name==='流寇营地') await click('V 撤退')
     await walkGrid('x',x)
     await walkGrid('y',y)
     await act('进入 '+name)
+    if(name==='流寇营地'){
+      const option=page.getByRole('button',{name:choice})
+      assert(await option.isDisabled())
+      await shot('sela-away')
+      await click(/^暂时离开/)
+      await click('Z 跟随')
+      // Buttons reflect eligibility at the moment of arrival. Give Sela time to navigate.
+      for(let i=0;i<18;i++){
+        await page.waitForTimeout(1000)
+        await act('进入 '+name)
+        if(await option.isEnabled()) break
+        await click(/^暂时离开/)
+      }
+      assert(await option.isEnabled())
+      await shot('sela-present')
+      record('塞拉撤退后不可出面，重新跟随并走到营地后可选')
+    }
     await click(choice)
   }
   await walkTo('w','进入 地堡')

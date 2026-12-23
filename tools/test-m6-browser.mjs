@@ -21,8 +21,10 @@ export function observe(){
     if(!targets.get(this)&&mask&this.COLOR_BUFFER_BIT&&this.canvas.isConnected){frames.push(performance.now());counts=[]}
     return clear.apply(this,arguments)
   }
+  const outputs=new WeakMap(),motors=[]
   const connect=AudioNode.prototype.connect
   AudioNode.prototype.connect=function(dest){
+    outputs.set(this,dest)
     if(dest===this.context.destination){
       const a=this.context.createAnalyser()
       connect.call(this,a)
@@ -39,12 +41,13 @@ export function observe(){
   const start=AudioScheduledSourceNode.prototype.start
   AudioScheduledSourceNode.prototype.start=function(){
     tones.push(this.frequency?.value??0)
+    if([53,107].includes(this.frequency?.value)) motors.push(outputs.get(outputs.get(this)))
     return start.apply(this,arguments)
   }
   window.measure=()=> {
     const a=buses.at(-1),data=new Float32Array(2048)
     a?.getFloatTimeDomainData(data)
-    return {frames,counts,frequencies:[...new Set(tones)],clock:performance.now(),quality:document.querySelector('[data-quality]')?.dataset.quality,
+    return {frames,counts,motorLevels:motors.map(g=>g?.gain.value),frequencies:[...new Set(tones)],clock:performance.now(),quality:document.querySelector('[data-quality]')?.dataset.quality,
       sampleRate:a?.context.sampleRate,state:a?.context.state,voices:tones.length,
       rms:Math.sqrt(data.reduce((s,x)=>s+x*x,0)/data.length),pan:channels.slice(-4).map(c=>c.pan.value)}
   }
@@ -165,12 +168,26 @@ export async function polish({browser,open,shot,record,json,url}) {
   const bad=await browser.newContext({serviceWorkers:'block',viewport:{width:1440,height:900}})
   await bad.addInitScript(()=>{window.AudioContext=class {constructor(){throw Error('unavailable')}}})
   const page=await bad.newPage()
-  const faults=[]
+  // Chrome may request the title chunk for both modulepreload and import.
+  const faults=[],injected=[],exceptions=[]
+  const deny=route=>{
+    injected.push(route.request().url())
+    return route.abort('failed')
+  }
   page.on('requestfailed',r=>faults.push(r.url()))
-  page.on('pageerror',e=>faults.push(e.message))
-  await page.route('**/Stage-*.js',route=>route.abort('failed'))
-  await page.goto(url)
+  page.on('pageerror',e=>exceptions.push(e.message))
   const click=name=>page.getByRole('button',{name,exact:true}).click()
+  await page.route('**/GameScene-*.js',deny)
+  await page.goto(url)
+  await page.getByRole('alert').filter({hasText:'游戏入口未能加载'}).waitFor({timeout:6500})
+  assert(faults.some(f=>f.includes('/GameScene-')))
+  await page.screenshot({path:process.env.M1_REPORT+'/title-fallback.png'})
+  await page.unroute('**/GameScene-*.js')
+  await page.route('**/Stage-*.js',deny)
+  await click('重新载入')
+  await page.getByRole('button',{name:'开始新游戏'}).waitFor()
+  await page.screenshot({path:process.env.M1_REPORT+'/title-recovered.png'})
+  record('Cold title chunk failure, initial recovery button and reload passed')
   await click('开始新游戏')
   await click('确认新游戏')
   await page.getByText('场景未能加载').waitFor({timeout:6500})
@@ -187,6 +204,10 @@ export async function polish({browser,open,shot,record,json,url}) {
   assert(Number((await page.locator('.survey').innerText()).match(/\d+/)[0])<815)
   await page.screenshot({path:process.env.M1_REPORT+'/silent-retry.png'})
   await json('expected-faults.json',faults)
+  await json('injection.json',{injected,exceptions})
+  assert.deepEqual(exceptions,[])
+  assert.equal(new Set(injected).size,2)
+  assert.deepEqual([...faults].sort(),[...injected].sort())
   await bad.close()
   record('Independent failure injection · missing stage retry and unavailable audio with visible HUD passed')
 }

@@ -321,7 +321,7 @@ export function getNearbyInteractions(state: GameState): Interaction[] {
 }
 
 export function getReachableInteractions(state: GameState) { return getNearbyInteractions(state) }
-export function getValidChoices(state: GameState) { return state.currentEvent?.choices.filter(choice => !choice.disabled) ?? [] }
+export function getValidChoices(state: GameState) { return validShelterEvent(state) ? state.currentEvent?.choices.filter(choice => !choice.disabled) ?? [] : [] }
 export function getVisibleThreats(state: GameState) { return state.enemies.filter(enemy => distance(state.player.position, enemy.position) < 230) }
 export function getKnownExits(state: GameState) { return state.buildings.filter(building => building.kind === 'checkpoint' || building.kind === 'exit') }
 export function observeCharacter(state: GameState, characterId = 'player'): CharacterObservation {
@@ -466,6 +466,13 @@ function changeRoom(s: GameState, room: Room | null, position: Vec2): GameState 
   return updateCharacter(next, s.shelter.companion, { position: { x: position.x + 22, y: position.y + 13 } })
 }
 
+function disasterEvent() {
+  return makeChoiceEvent('disaster.day0','00:00 · 全城失电',
+    '新闻断了。两道白光之后，地面开始震动，积雪封住商街东口。塞拉随工作人员先入堡。清点名单时，她发现你还在外面。', [
+      { id:'disaster.enter_shelter', label:'回应塞拉，寻找维护通道', detail:'到商街药店南侧发信号，再跟她撤离' },
+    ],'应急广播')
+}
+
 export function startDisaster(s: GameState): GameState {
   if (s.district.loss || s.clock.day < 0 || !['preparation','disaster'].includes(s.phase)) return s
   const ready = preparationStatus(s)
@@ -488,10 +495,7 @@ export function startDisaster(s: GameState): GameState {
     flags: { ...s.flags, prepComplete: true, disasterStarted: true, gridOnline: ready.power, reserveWater: ready.water },
     district: { ...s.district, room:null, searchUntil:null, night:'outside', loss },
     party: [], characters:s.characters.map(c => c.id === 'sela' ? { ...c, position:{x:835,y:650}, active:false } : c),
-    currentEvent: makeChoiceEvent('disaster.day0','00:00 · 全城失电',
-      '新闻断了。两道白光之后，地面开始震动，积雪封住商街东口。塞拉随工作人员先入堡。清点名单时，她发现你还在外面。', [
-        { id:'disaster.enter_shelter', label:'回应塞拉，寻找维护通道', detail:'到商街药店南侧发信号，再跟她撤离' },
-      ],'应急广播'),
+    currentEvent: disasterEvent(),
   }
   return log(next, lossText(next), 'danger')
 }
@@ -801,25 +805,35 @@ export function validShelterEvent(s:GameState):boolean {
     const expected=yardInteract(s,entry.id).currentEvent!
     return check(expected) && event.title===expected.title
   }
+  const nearby = () => getNearbyInteractions(s)
+  const atEntrance = () => nearby().some(i=>i.type==='building' && i.id==='district.bunker')
+  if(event.id.startsWith('prep.')) {
+    const day=s.clock.day
+    return s.phase==='preparation' && s.district.night==='before' && day===s.prepDay &&
+      Number.isInteger(day) && day>=-7 && day<=-1 && atEntrance() && check(startPreparationEvent(s).currentEvent!)
+  }
   switch (event.id) {
+    case 'disaster.day0':
+      return s.phase==='disaster' && s.clock.day===0 && s.district.night==='outside' &&
+        !s.district.room && s.flags.disasterStarted && check(disasterEvent())
     case 'chapter.visit':
     case 'slice.summary':return false
     case 'raid.small':
     case 'act2.hook':
     case 'chapter.watch':
-      return (s.phase==='raid'||s.phase==='act2') && isAtHome(s) && !s.district.room && check(finaleEvent(s))
-    case 'return.settlement':return s.phase==='return' && s.flags.returnPending && isAtHome(s) && check(startReturnEvent(s).currentEvent!)
+      return (s.phase==='raid'||s.phase==='act2') && atEntrance() && check(finaleEvent(s))
+    case 'return.settlement':return s.phase==='return' && s.flags.returnPending && atEntrance() && check(startReturnEvent(s).currentEvent!)
     case 'bunker.upgrade': {
       const actual=startUpgradeEvent(s).currentEvent
-      return s.phase==='upgrade' && isAtHome(s) && !!actual && check(actual)
+      return s.phase==='upgrade' && atEntrance() && !!actual && check(actual)
     }
     case 'shelter.signal':
     case 'shelter.shift':
-      return s.phase==='shelter' && s.flags.shelterSettled && !arrivals(s) && isAtHome(s) && check(shiftEvent(s))
+      return s.phase==='shelter' && s.flags.shelterSettled && !arrivals(s) && atEntrance() && check(shiftEvent(s))
     case 'shelter.day1':
-      return s.phase==='shelter' && !s.flags.shelterSettled && isAtHome(s) && check(startShelterEvent(s).currentEvent!)
+      return s.phase==='shelter' && !s.flags.shelterSettled && atEntrance() && check(startShelterEvent(s).currentEvent!)
     case 'eve.contact':
-      return arrivals(s) && s.flags.shelterSettled && check(startEveEvent(s).currentEvent!)
+      return arrivals(s) && s.flags.shelterSettled && (atEntrance() || nearby().some(i=>i.id==='eve')) && check(startEveEvent(s).currentEvent!)
     case 'expedition.prepare':
       return !!gateway(s) && check(startExpeditionEvent(s).currentEvent!)
     case 'shelter.care':
@@ -830,17 +844,16 @@ export function validShelterEvent(s:GameState):boolean {
     case 'crew.xu': {
       const lin=event.id==='crew.lin'
       return ['shelter','return','upgrade'].includes(s.phase) && !(lin?s.flags.linDeclined||s.flags.linFound:s.flags.xuFound||s.flags.xuDeclined) &&
-        check(crewEvent(s,lin))
+        nearby().some(i=>i.id===(lin?'lin_zhixia':'xu_xingyao') ||
+          (i.type==='building' && getBuilding(s,i.id)?.kind===(lin?'hospital':'factory'))) && check(crewEvent(s,lin))
     }
-    default:return true
+    default:return false
   }
 }
 
 export function chooseEvent(state: GameState, choiceId: ChoiceId): GameState {
   if (state.paused || !state.currentEvent) return state
-  if (!validShelterEvent(state)) return state
-  const choice = state.currentEvent.choices.find(c => c.id === choiceId)
-  if (!choice || choice.disabled) return state
+  if (!getValidChoices(state).some(c=>c.id===choiceId)) return state
   const next = completeEvent({ ...state, step: state.step + 1 }, state.currentEvent, choiceId)
   if (state.expedition || next.finale.live || next.field.task || next.phase === 'summary' || next.currentEvent || next.enemies.length || next.clock.absoluteMinutes !== state.clock.absoluteMinutes ||
       choiceId === 'shift.cancel' || choiceId === 'prep.explore' || choiceId === 'prep.rest' || choiceId === 'disaster.enter_shelter') return next

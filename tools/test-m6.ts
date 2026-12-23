@@ -73,3 +73,24 @@ for(const [day,prefix] of [[-7,'薄雾'],[-4,'冻雨'],[-1,'风雪预警'],[0,'�
   assert(createWorldSnapshot({...w,district:{...w.district,searchUntil:1}}).working)
 }
 console.log('M6 · v1–6 to 1.0.0, live raid, old source intact, quota protection, options and weather OK')
+
+const bank={...s,clock:{...s.clock,absoluteMinutes:2040,day:1},flags:{...s.flags,gridOnline:true},resources:{...s.resources,power:4,fuel:0}}
+const snapshot=createWorldSnapshot(bank)
+assert(snapshot.backupPower && !snapshot.generatorRunning)
+const running=createWorldSnapshot({...bank,resources:{...bank.resources,fuel:1}})
+assert(running.backupPower && running.generatorRunning)
+const empty=createWorldSnapshot({...bank,resources:{...bank.resources,power:0}})
+assert(!empty.backupPower && !empty.generatorRunning)
+if(false) {
+  // @ts-expect-error The renderer cannot write to the enemy roster.
+  snapshot.foes.pop()
+  // @ts-expect-error Positions inside the projection are read-only.
+  snapshot.foes[0].position.x=18
+  // @ts-expect-error Combat timers belong to the simulation.
+  snapshot.combat.flash=3
+  // @ts-expect-error The expedition ledger is not projected.
+  snapshot.combat.receipts
+  // @ts-expect-error The presentation does not receive enemy attack stats.
+  snapshot.foes[0].damage
+}
+console.log('Review · independent battery, generator and read-only presentation contract OK')

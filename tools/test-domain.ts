@@ -1,5 +1,5 @@
 import { finishFirstChapter, evacuate, meetEve, waitDawn } from './night-route'
-import { createWorldSnapshot, getNearbyInteractions, interact, chooseEvent, resetGame, retreatAfterDefeat, togglePause, type GameState } from '../src/domain'
+import { createWorldSnapshot, getNearbyInteractions, interact, chooseEvent, resetGame, stepSimulation, retreatAfterDefeat, togglePause, type GameState } from '../src/domain'
 import { BACKUP_SAVE_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION, hasSave, loadGame, saveGame } from '../src/storage'
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -175,7 +175,11 @@ flow = interact(at(flow, 90, 420), 'region.logistics.entrance')
 flow = chooseEvent(interact(at(flow, 170, 420), 'region.logistics.tollgate'), 'region.logistics.tollgate.clear_road')
 flow = chooseEvent(interact(at(flow, 500, 220), 'region.logistics.warehouse'), 'region.logistics.warehouse.stealth')
 flow = chooseEvent(interact(at(flow, 500, 700), 'region.logistics.workshop'), 'region.logistics.workshop.stealth')
-flow = chooseEvent(interact(at(flow, 900, 380), 'region.logistics.raider_camp'), 'region.logistics.raider_camp.intimidate')
+flow = at(flow, 900, 380)
+// The fixture only moves the player. Allow Sela to follow through the actual cover.
+for (let i=0;i<110;i++) flow=stepSimulation(flow,100)
+flow = chooseEvent(interact(flow, 'region.logistics.raider_camp'), 'region.logistics.raider_camp.intimidate')
+assert(flow.flags.raiderHostile,'Sela must arrive before showing the mark')
 flow = chooseEvent(interact(at(flow, 1200, 700), 'region.logistics.parking'), 'region.logistics.parking.rescue_driver')
 flow = chooseEvent(interact(at(flow, 1400, 180), 'region.logistics.exit'), 'region.logistics.exit.evacuate')
 assert(flow.phase === 'return' && flow.mode === 'district' && flow.flags.driverRescued, 'successful expedition must return with driver evidence')

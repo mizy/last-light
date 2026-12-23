@@ -19,7 +19,7 @@ import {
   SAVE_SCHEMA_VERSION,
   getLocation,
   getBuildingCollisionBoxes, getMapBounds,
-  setPausedBy,
+  setPausedBy, resumeFromPause,
   type GameState,
   type ResourceState,
 } from '../domain'
@@ -27,14 +27,15 @@ import {
 export { SAVE_SCHEMA_VERSION }
 export const MANUAL_SLOTS = ['slot1', 'slot2', 'slot3'] as const
 export type SaveSlot = typeof MANUAL_SLOTS[number] | 'primary' | 'interrupt' | 'archiveOpen' | 'archiveClosed' | 'archiveSignal'
-export type PastEnding = `archiveOpen.${number}` | `archiveClosed.${number}`
+type EndingSlot = Extract<SaveSlot, `archive${string}`>
+export type PastEnding = `${EndingSlot}.${number}`
 export type ReadSlot = SaveSlot | 'backup' | PastEnding
 export function pastEndings():PastEnding[] {
   const found:PastEnding[]=[]
   try {
     const storage=window.localStorage
     for(let i=0;i<storage.length;i++) {
-      const name=storage.key(i)?.match(/^last-light-(archive(?:Open|Closed)\.\d+)$/)
+      const name=storage.key(i)?.match(/^last-light-(archive(?:Open|Closed|Signal)\.\d+)$/)
       if(name) found.push(name[1] as PastEnding)
     }
   } catch { return [] }
@@ -54,7 +55,7 @@ export type SaveEnvelope = {
 
 export type SaveResult =
   | { ok: true; savedAt: number; usedBackup: boolean }
-  | { ok: false; code: 'unavailable' | 'quota' | 'serialization' | 'unsafe' | 'protected' | 'confirm'; message: string }
+  | { ok: false; code: 'unavailable' | 'quota' | 'serialization' | 'unsafe' | 'protected' | 'confirm' | 'archive'; message: string }
 
 export type LoadResult =
   | { ok: true; state: GameState; source: ReadSlot; message: string; migrated: boolean; savedAt: number }
@@ -330,9 +331,6 @@ function validWorld(s: GameState) {
     const node = s.expedition?.currentNode
     if (!node || s.currentEvent.id !== (node === 'region.logistics.tollgate' ? 'region.logistics' : node)) return false
   }
-  if (s.currentEvent?.id.startsWith('prep.') && s.phase !== 'preparation') return false
-  if (s.currentEvent?.id === 'prep.evening' && !s.flags[`prepared${day}`]) return false
-  if (s.currentEvent?.id.startsWith('prep.day') && s.currentEvent.id !== `prep.day${-day}`) return false
   return true
 }
 
@@ -436,6 +434,15 @@ export function continueGame(): LoadResult {
 
 export function hasSave() { return continueGame().ok }
 
+function endingSlot(state:GameState):EndingSlot {
+  return state.flags.settlementEntryOpen ? 'archiveOpen' : state.flags.settlementEntryClosed ? 'archiveClosed' : 'archiveSignal'
+}
+
+// A resumed autosave may be the only surviving copy of the ending.
+export function archiveEnding(state:GameState, now=Date.now()):SaveResult {
+  return saveGame(resumeFromPause(state),now,endingSlot(state))
+}
+
 export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'primary', overwrite = false): SaveResult {
   if (slot !== 'interrupt' && isUnsafe(state))
     return { ok: false, code: 'unsafe', message: '危险中只能保存中断快照' }
@@ -458,19 +465,38 @@ export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'p
     const serialized = JSON.stringify(envelope)
     const check = parse(serialized, slot)
     if (!check.ok) return { ok: false, code: 'serialization', message: `保存失败 · ${check.message}` }
-    // Keep the previous ending readable before publishing another run to its named slot.
-    if(slot==='archiveOpen'||slot==='archiveClosed') {
+    let created:string|undefined
+    if(slot==='archiveOpen'||slot==='archiveClosed'||slot==='archiveSignal') {
       if(raw!==null && !previous.ok) return {ok:false,code:'protected',message:'原通关档不可读，已保留。请另存手动槽。'}
-      if(previous.ok && raw && previous.state.worldSeed!==state.worldSeed) {
+      if(previous.ok && previous.state.worldSeed===state.worldSeed)
+        return {ok:true,savedAt:previous.savedAt,usedBackup:false}
+      for(const name of pastEndings()) {
+        if(!name.startsWith(slot+'.')) continue
+        const old=readSlot(name)
+        if(old.ok && old.state.worldSeed===state.worldSeed) return {ok:true,savedAt:old.savedAt,usedBackup:false}
+      }
+      if(previous.ok && raw) {
         let stamp=Number.isSafeInteger(previous.savedAt) && previous.savedAt>=0 && previous.savedAt<1e15 ? previous.savedAt : 0
         while(storage.getItem(slotKey(`${slot}.${stamp}`))!==null) stamp++
-        storage.setItem(slotKey(`${slot}.${stamp}`),raw)
+        created=slotKey(`${slot}.${stamp}`)
+        storage.setItem(created,raw)
+      }
+    } else if(auto || slot==='interrupt') {
+      // Protect completed runs even when starting on the title screen without loading them.
+      const sources=auto ? [previous,backup] : [previous]
+      if(auto && overwrite) sources.push(readSlot('interrupt'))
+      for(const old of sources) {
+        if(!old.ok || !old.state.flags.completed || (state.flags.completed &&
+          old.state.worldSeed===state.worldSeed && endingSlot(old.state)===endingSlot(state))) continue
+        const kept=archiveEnding(old.state,now)
+        if(!kept.ok) return {ok:false,code:'archive',message:'通关档未保留，已停止覆盖。'+kept.message}
       }
     }
     const rotate = auto && previous.ok && raw !== null
     if (rotate) storage.setItem(BACKUP_SAVE_KEY, raw)
     try { storage.setItem(key, serialized) }
     catch (error) {
+      if(created) storage.removeItem(created)
       if (rotate) {
         if (backupRaw === null) storage.removeItem(BACKUP_SAVE_KEY)
         else storage.setItem(BACKUP_SAVE_KEY, backupRaw)
