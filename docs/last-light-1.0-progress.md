@@ -323,3 +323,35 @@ Apple M2 Pro，32 GiB，macOS arm64，Chrome 159.0.8154.113 无头模式，ANGLE
 - `baseline.txt`、`version.txt` 核对本地 main 及 `631d77c` 祖先。用户未提交的 `tsconfig.tsbuildinfo` 保持原 SHA-256 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。仅记录 `stale_daemon`，未重启、推送或发布。
 
 **待独立复审**　第三轮两项反馈已修复并自行复验。真机触控及性能、扬声器听感、首次自然通关时长未实测。未复测此前 28 倍 CPU 限速的 24.8 fps，保留低于目标的记录。整章独立验收尚未完成。
+
+## UI 修复第 1 轮 · 2026-12-24
+
+本地 main 基线 `0b78406`，实现 `c6e9e4b`，1.0.0、存档 v6。按 ui_accept 的 P1、P2 收口。运行时仅改 `src/ui`，沿用只读世界投影和互动入口。未修改战斗判定、存档、经济或结局逻辑。
+
+[截图对照及自测报告](file:///Users/miaozhuang/Last-Light-1.0-evidence/fix-ui-0b78406.wG9YTq/index.html)　目录 `/Users/miaozhuang/Last-Light-1.0-evidence/fix-ui-0b78406.wG9YTq/`。命令见 `commands.txt`，终构建目录为 `ready/`。
+
+### 反馈与自测
+
+| 项目 | 修复及复测 | 证据 |
+| --- | --- | --- |
+| P1 · 844×390 物流混战 | 旧版两只 45 生命灰壳犬互相遮挡，伊芙与第三只敌标重叠。改用稳定编号、错位标签和指向单位的连线。青绿菱形标同伴，三角标预警，虚线标下一次互动，琥珀实心标及准星标当前锁定。交火时收起非撤离地名，保留地标、撤离方向和出口。 | `before/touch-start.png`、`ready-cases/touch-locked.png`、`ready-cases/touch-warning.png`、`mainline/accept-exit.png` |
+| P1 · 目标切换 | 同一验收存档的桌面 1440×900 按 E、模拟 844×390 与 390×844 点互动，均先锁定 03 再切换到 01。校验场内编号、当前准星、底卡待选和队友。新游戏另一次实走从 01 切至 03。 | `ready-geometry.log`、`ready-cases/cases.json`、`mainline/accept-locked.png`、`mainline/accept-switched.png` |
+| P2 · 保存与战果 | 旧包提示遮住谈判食物代价、战果和下一幕。改入事件标题行，短横屏袭扰四个方案分两列，结局操作同行。打开时读到食物 −4、伤势与弹药。消息消失前后逐行比较坐标，战果和按钮没有移动。封闭线多一行败退损失也无滚动溢出。 | `before/watch.png`、`before/first.png`、`ready-cases/watch.png`、`ready-cases/first.png`、`ready-cases/clear.png`、`ready-closed/cases.json` |
+| P2 · 北门和中断 | 竖屏北门记录避开事件横幅，回退原因、地点及配额失败仍显示。战斗中的恢复提示避开按键和敌标。另测前院断电与守门，退守点同时避开队友面板和门闩操作。 | `ready-layout/fallback-quota.png`、`ready-cases/portrait-start.png`、`ready-cases/yard-fight.png`、`ready-yard/cases.json` |
+| P2 · 输入提示 | 触屏按可见按钮名显示互动、攻击、强光、救助、队友命令、取消与撤离。旧档提示只在显示时适配。桌面继续显示快捷键。场景、选择和快捷键的回归断言在 `tools/test-m4-browser.mjs`、`tools/test-m5-browser.mjs` 和 `tools/test-storage-browser.mjs`。 | `ready-cases/desktop-locked.png`、`ready-cases/negotiate.png`、`ready-defend/accept-attack.png`、`closed-line/refuse-ambush.png` |
+
+### 失败与复测
+
+- 旧版生产包取自 `verify-0b78406.M5eoB3/dist`。读入 UI 验收实走的仓库中断、前院、签收与结局存档。仓库样本仅补齐中断档外层元数据。旧包五项遮挡反例在 `before/cases.json` 复现。终包 16 个场景采样的相关控件未检出交叠，弹层只比较前景。另用此前 E2E 的封闭档、verify 的通关档定向回放。
+- 初版中断提示碰到竖屏按钮和前院敌标。脚本一度把 °C 误判为按键，另因“开门”同时出现在两个按钮的说明中而停下。调整提示、文案和断言后复测。见 `first/portrait-start.png`、`first/yard-fight.png`、`cases.log`、`touch.log`。
+- 开放、封闭面板先后多出 1、6 像素滚动留白，调整宽度及标题间距。竖屏袭扰时北门还会碰到队友面板，单纯下移又碰到门闩，最终将该标记移到指令栏侧边。见 `compare.log`、`closed.log`、`yard-before.log`、`yard-after.log`、`ready-yard.log`。
+
+### 主线与技术复测
+
+- Chrome 159.0.8154.113，Apple M2 Pro、32 GiB。本轮用两份隔离的空存储从标题新游戏实走。`candidate` 构建的接纳线完成医疗、修车、房车物流、守门、开放及重开。`mainline/night-performance.json` 在模拟 844×390 省电画质下采样 19.98 秒，浏览器提交平均 60.01 fps，P95 21.5 ms，实战清仓 30.5 秒。去掉短屏标题下边距后的 `ui` 构建实走拒绝线，完成徒步通信、败退损失 9.1 负重、恢复中继、断电、封闭及重开。见 `mainline/report.json`、`closed-line/report.json`。
+- 最后调整前院退守标记后，终包 `ready` 复测三视口战斗、横屏两结局、竖屏前院两方案、v5/v6 营地单档、回退与归档提示。用本轮两线第 5 天原始签收档及同种子早期存档重走升级到结局。横屏守门 30.5 秒，弹药 −4，住户 7/7。竖屏断电隐蔽 16.5 秒，停电 24 小时，住户 2/4。均完成四人回访、取消及确认重开、刷新、手动槽保留、通关档复读与回标题。见 `ready-defend/`、`ready-hide/` 的 `outcome.json`、`report.json`。
+- 两次从头实走及终包六组定向复测共 134 张截图、585 次 HTTP 200，无请求失败、页面异常或控制台错误。`ready-layout/report.json` 一条 Three.js Context Lost 信息，后续操作正常。早期失败、基线复现与中间复测独立留存。`totals.json`、`ports.log`、`index-check.log` 记录统计、临时端口释放及报告 69 个链接、34 张主图和三种视口的检查。
+- `pnpm check`、`pnpm exec tsc --noEmit --incremental false --noUnusedLocals --noUnusedParameters`、三个改动脚本的 `node --check`、`pnpm build --configLoader runner`、`node tools/check-m6-build.mjs`、模块入口及差异检查均通过。构建与 Vite 缓存独立置于证据目录。见 `ready-check.log`、`ready-build.log`、`ready-stats.json`、`modules.log`。Three.js 仍有 687.43 kB 体积警告。
+- `baseline.txt`、`version.txt` 核对 `631d77c` 祖先及用户 `tsconfig.tsbuildinfo` 的 SHA-256 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。仅记录 `stale_daemon`，未重启、推送或发布。
+
+**仅交回 ui_accept**　以上是 UI 修复自测。终包从签收档复演后段，未再从标题重走整章或复跑禁网整章。未重跑 review、verify 或 e2e_verify 节点。真机触控与帧率、扬声器听感和首次自然通关时长未实测。未复测 28 倍 CPU 限速。等待 Designer 独立复验。
