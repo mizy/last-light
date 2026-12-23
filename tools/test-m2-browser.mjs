@@ -6,12 +6,15 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
   const results = {}
   const field = process.env.M1_ROUTE==='field'
   const shelter = field || process.env.M1_ROUTE==='shelter'
+  const paired=field && process.env.M5_PLAN==='pair'
+  if(paired) assert(!process.env.DISTRICT_CASE && !process.env.M3_TOUCH)
+  const both=paired ? await browser.newContext({viewport:{width:1440,height:900}}) : null
   for (const route of field ? ['accept','refuse'] : shelter ? ['accept','refuse','aid','outside'] : ['lean','prepared','touch']) {
     if (process.env.DISTRICT_CASE && process.env.DISTRICT_CASE !== route) continue
     const times = []
     const touch = route === 'touch' || route==='outside' || (shelter && process.env.M3_TOUCH==='1')
     const full = route === 'prepared'
-    const ctx = await browser.newContext({viewport:touch ? {width:390,height:844} : {width:1440,height:900},hasTouch:touch,isMobile:touch})
+    const ctx = both ?? await browser.newContext({viewport:touch ? {width:390,height:844} : {width:1440,height:900},hasTouch:touch,isMobile:touch})
     const page = await open(ctx)
     const cdp = await ctx.newCDPSession(page)
     const photo = async name => { await page.waitForTimeout(320); await shot(route+'-'+name) }
@@ -210,9 +213,10 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
     await photo('home')
     const restored = await reload('sealed')
     assert.deepEqual(restored.district,dawn.district)
-    await json(route+'-v5.json',await read('save'))
+    await json(route+'-v6.json',await read('save'))
     await click('暂停')
     await click('保存游戏'); await click(/手动槽 1/)
+    if(paired && route==='refuse') await click('确认覆盖')
     const manual = await read('slot1')
     assert.deepEqual(manual.state.district,dawn.district)
     await click('读档'); await click(/手动槽 1/)
@@ -225,6 +229,25 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
       results[route] = await runShelterRoute({page,route,x,y,action,photo,auto,click,read,record,json,reload})
       await json(route+'-walk.json',times)
       await json('outcomes.json',results)
+      if(paired && route==='accept') {
+        await page.close()
+        continue
+      }
+      if(paired) {
+        const entry=await read('archiveOpen')
+        assert.notEqual(entry.worldSeed,(await read('archiveClosed')).worldSeed)
+        assert.equal(entry.worldSeed,results.accept.seed)
+        await click('读档')
+        const old=button(/通关 · 开放/)
+        await old.scrollIntoViewIfNeeded()
+        await button(/通关 · 封闭/).scrollIntoViewIfNeeded()
+        await photo('pair')
+        await press(old)
+        await y(725)
+        await action('查看第一章记录')
+        assert.equal(await page.locator('.chapter-lines').innerText(),results.accept.report)
+        record('同源双周目归档 · 第二次重开后复读第一周目，报告一致')
+      }
       await ctx.close()
       continue
     }

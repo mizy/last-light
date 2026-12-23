@@ -51,12 +51,12 @@ export function ShelterPanel({state:s, close, command, bed}:{
         {getCityActions(s).some(c=>c.id==='camp') && <button onClick={bed}>铺临时床　安全 −3 · 15 分钟</button>}</>}
       {h.patients.map((p,i)=><article key={i}>{patientNames[i]}　{patientPlace(s,i)}　{p.injury?'伤势 '+p.injury:'已稳定'}
         {p.treatedAt!==null && <small>上次换药　第 {p.treatedAt} 天</small>}</article>)}
-      <small>堡内西侧可换药，每人每天一次。轮诊人员在院外住宿。</small>
+      {s.phase!=='summary' && !s.flags.evacuated && <small>堡内西侧可换药，每人每天一次。轮诊人员在院外住宿。</small>}
     </>}
     {tab==='值班' && <>
       <strong>同行人选　{crewName(s,h.companion)}　·　{orders[h.order]}</strong>
-      {s.mode==='district' && !s.district.room && <nav>{ORDERS.map(o=><button key={o} disabled={o===h.order} onClick={()=>command(o)}>{orders[o]}</button>)}</nav>}
-      <small>入堡向北到值班台换人。出发时同行者在入口集合，外围按 Z 跟随、C 守点、V 撤至入口。</small>
+      {s.phase!=='summary' && s.mode==='district' && !s.district.room && <nav>{ORDERS.map(o=><button key={o} disabled={o===h.order} onClick={()=>command(o)}>{orders[o]}</button>)}</nav>}
+      {s.phase!=='summary' && <small>入堡向北到值班台换人。出发时同行者在入口集合，外围按 Z 跟随、C 守点、V 撤至入口。</small>}
       {CREW.map(id=><article key={id}><strong>{crewName(s,id)}　{h.history[id].length?roster[id]:'尚未遇见'}</strong>
         {h.history[id].map(line=><small key={line}>{line}</small>)}</article>)}
     </>}

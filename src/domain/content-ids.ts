@@ -1,11 +1,11 @@
-export const SAVE_SCHEMA_VERSION = 5
-export const CONTENT_VERSION = '0.5.0'
+export const SAVE_SCHEMA_VERSION = 6
+export const CONTENT_VERSION = '0.6.0'
 
 export const SCENE_IDS = [
   'prep.evening', 'prep.day7', 'prep.day6', 'prep.day5', 'prep.day4', 'prep.day3', 'prep.day2', 'prep.day1',
   'shelter.signal', 'shelter.shift', 'shelter.desk', 'shelter.care', 'crew.lin', 'crew.xu',
   'disaster.day0', 'shelter.day1', 'eve.contact', 'expedition.prepare', 'region.logistics',
-  'return.settlement', 'bunker.upgrade', 'raid.small', 'act2.hook', 'slice.summary',
+  'return.settlement', 'bunker.upgrade', 'raid.small', 'chapter.watch', 'chapter.visit', 'act2.hook', 'slice.summary',
 ] as const
 
 export const PREPARATION_CHOICE_IDS = [
@@ -36,7 +36,7 @@ export const EVENT_CHOICE_IDS = [
   'return1.bed',
   'return1.treat_wounded', 'return1.store_resources', 'return1.review_logs',
   'upgrade.medical', 'upgrade.workshop', 'upgrade.water', 'upgrade.gate',
-  'raid.defend', 'raid.negotiate', 'raid.hide', 'raid.move_wounded',
+  'chapter.wait', 'chapter.back', 'raid.defend', 'raid.negotiate', 'raid.hide', 'raid.move_wounded',
   'hook.close_bunker', 'hook.open_settlement', 'hook.record_signal',
   'summary.continue', 'summary.restart', 'summary.exit',
 ] as const

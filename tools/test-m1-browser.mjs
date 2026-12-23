@@ -161,11 +161,22 @@ async function originalRoute() {
     await click(choice)
   }
   await walkTo('w','进入 地堡')
-  for (const choice of [/清点并入库/,/升级净水站/,/迎战/,/开放聚落/]) {
+  for (const choice of [/清点并入库/,/升级净水站/,/值守至第六天/]) {
     await act('进入 地堡')
     await click(choice)
   }
-  await see('首个切片完成')
+  await click(/转移伤员/)
+  await walkGrid('y',831); await walkGrid('x',1005)
+  await act('抬起伤员担架')
+  await page.locator('.objective').filter({hasText:'送进维护通道'}).waitFor()
+  await walkGrid('x',665)
+  await act('送进维护通道')
+  await page.locator('.squad').waitFor({state:'hidden',timeout:12000})
+  assert((await read('save')).state.flags.evacuated)
+  await act('进入 地堡'); await click(/收听至第七天/)
+  await click(/开放聚落/)
+  await walkGrid('y',725); await act('查看第一章记录')
+  await see('第一章 · 雪停之前')
   await shot('summary')
   const archive = await read('archiveOpen')
   assert(archive.state.flags.completed && archive.state.flags.driverRescued)
@@ -225,7 +236,7 @@ try {
   assert.equal(auto.state.flags.porterHome, true)
   assert.equal(auto.state.resources.medicine, 9)
   assert.equal(auto.state.clock.day, -7)
-  await json('home-v5.json',auto)
+  await json('home-v6.json',auto)
   record('同日返家，止血包领取一次，治疗一次')
   for (const n of [1,2,3]) {
     await click('保存游戏')

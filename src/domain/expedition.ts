@@ -1,7 +1,7 @@
 import type { ActiveEvent, EnemyState, EventChoice, ExpeditionState, GameState, ResourceId, ResourceState } from './game-state'
 import type { ChoiceId, ExpeditionNodeId } from './content-ids'
 import { canDepart, crewName, remember, vanStatus } from './shelter'
-import { encounter, fieldAttack, newCombat, note, tasks, tickCombat, withNoise, type Task } from './combat'
+import { completeAid, encounter, fieldAttack, newCombat, note, tasks, tickCombat, withNoise, type Task } from './combat'
 import { gateways, regions, roll, routes, type Region } from './field-map'
 
 export type Receipt={
@@ -12,6 +12,13 @@ export type FieldState=typeof newCombat & {
   cleared:string[]; broken:string[]; trips:number; receipts:Receipt[]
   breach:number; delay:boolean
   remaining:Partial<Record<Region,{foes:EnemyState[]; breach:number}>>
+}
+const patrolSites=['region.logistics.workshop','region.logistics.raider_camp','region.lab.archive']
+const alarmGoal='枪声引来犬群 · 侧翼增援，R 可撤回'
+export function validBreach(s:GameState,node:string|undefined,left:number) {
+  if(!node || !Number.isFinite(left) || left<0) return false
+  if(node==='region.logistics.warehouse') return left<=32
+  return left<=30 && patrolSites.includes(node) && !!s.flags['pursuit.'+node]
 }
 export const initialField:FieldState={...newCombat,cleared:[],broken:[],trips:0,receipts:[],remaining:{},breach:0,delay:false}
 const weights={food:.5,water:.5,fuel:1,medicine:.5,materials:1,power:1,ammunition:.1}
@@ -89,7 +96,8 @@ export function nodeEvent(s:GameState):ActiveEvent|null {
   if(!n || n.looted || Math.hypot(n.position.x-s.player.position.x,n.position.y-s.player.position.y)>=82) return null
   const carried=exp.carried
   const event=(body:string,choices:EventChoice[]):ActiveEvent=>({
-    id:n.kind==='logistics'?'region.logistics':exp.currentNode,title:n.name,body,
+    id:n.kind==='logistics'?'region.logistics':exp.currentNode,title:n.name,
+    body:patrolSites.includes(exp.currentNode)?body+'正面交火时噪音达 3，会引来持续 30 秒的犬群追击。':body,
     choices:[...choices,{id:'shift.cancel',label:'暂时离开',detail:'返回现场'}]})
   switch(exp.currentNode) {
     case 'region.logistics.tollgate':return event('横杆冻在雪里，左边能看见一条旧车辙。',[
@@ -244,7 +252,7 @@ function resolveSite(s:GameState,id:ChoiceId|'won'|'repair'|'scan'):GameState {
       flags.labEvidence=true;exp.objectiveDone=true
       const harm=flags.driverRoute||flags.relayOnline?1:2
       if(id==='scan') next.player={...s.player,health:Math.max(1,s.player.health-harm*15),injury:Math.min(3,s.player.injury+harm)}
-      else {flags.raiderHostile=true;next.settlement={...s.settlement,threat:Math.min(100,s.settlement.threat+10)}}
+      else {flags.labBattle=true;flags.raiderHostile=true;next.settlement={...s.settlement,threat:Math.min(100,s.settlement.threat+10)}}
       next=collect(next,{medicine:bonus+(id==='won'?4:2)})
       detail=id==='won'?'取回密封样本':'带回污染记录，伤势 +'+harm
       break
@@ -269,7 +277,7 @@ export function resolveField(s:GameState,id:ChoiceId):{state:GameState;minutes:n
     const start=encounter({...s,field:{...s.field,remaining}},kind)
     const breach=saved?.breach??(id.includes('warehouse')?32:0)
     const state={...start,enemies:saved?.foes??start.enemies,field:{...start.field,breach}}
-    return {state:breach?{...state,objective:'守住仓库卷门 · 留在灯柱附近'}:state,minutes:0}
+    return {state:breach?{...state,objective:id.includes('warehouse')?'守住仓库卷门 · 留在灯柱附近':alarmGoal}:state,minutes:0}
   }
   const work:Partial<Record<ChoiceId,[Task,number]>>={
     'region.relay.mast.repair':['repair',s.flags.xuFound?3:6],
@@ -294,14 +302,22 @@ export function resolveField(s:GameState,id:ChoiceId):{state:GameState;minutes:n
 }
 
 function victory(s:GameState):GameState {
-  if(s.field.pursuit) {
+  const node=s.expedition!.currentNode
+  const marker='pursuit.'+node
+  if(s.field.pursuit && !s.flags[marker]) {
     s={...s,field:{...s.field,pursuit:false,delay:true},settlement:{...s.settlement,threat:Math.min(100,s.settlement.threat+4)}}
-    if(!s.flags.pursued && roll(s.worldSeed,s.expedition!.currentNode)%2) {
+    // A loud site gets one pack in three waves, even after a mid-pursuit retreat.
+    if(patrolSites.includes(node)) {
+      const chase=encounter({...s,flags:{...s.flags,[marker]:true}},'灰壳犬')
+      return note({...chase,objective:alarmGoal,field:{...chase.field,breach:30},
+        enemies:chase.enemies.slice(0,1)},'警戒已满，犬群循声赶来。下一波在 10 秒后。','danger')
+    }
+    if(!s.flags.pursued && roll(s.worldSeed,node)%2) {
       const chase=encounter({...s,flags:{...s.flags,pursued:true}},'灰壳犬')
       return note({...chase,enemies:chase.enemies.slice(0,1)},'枪声引来追兵！','danger')
     }
   }
-  return resolveSite(s,'won')
+  return resolveSite(s.field.pursuit?{...s,field:{...s.field,pursuit:false}}:s,'won')
 }
 
 export function attackOnRoute(s:GameState,ranged:boolean) {
@@ -313,7 +329,7 @@ export function runField(s:GameState,dt:number):GameState {
   if(!next.player.alive) return next
   if(s.field.breach>0) {
     const old=s.field.breach
-    const nearby=Math.hypot(s.player.position.x-500,s.player.position.y-220)<136
+    const nearby=s.expedition!.currentNode!=='region.logistics.warehouse' || Math.hypot(s.player.position.x-500,s.player.position.y-220)<136
     const breach=nearby?Math.max(0,old-dt):old
     next.field={...next.field,breach}
     for(const time of [20,8]) {
@@ -339,16 +355,7 @@ export function runField(s:GameState,dt:number):GameState {
       return note(state,risk?'备用箱已清空，灯光暴露行踪，敌意 +6。':'备用箱已清空。')
     }
     case 'trail':return note({...next,objective:'跟随绿灯撤离',flags:{...next.flags,tracking:false,trackerRemoved:true},settlement:{...next.settlement,threat:Math.max(0,next.settlement.threat-4)}},'拆下追踪器，威胁 −4。')
-    default:{
-      const exp=next.expedition!
-      if(exp.carried.medicine<1 || (t.id==='revive'&&!next.field.companionDown)) return next
-      const revive=t.id==='revive'
-      const healed=revive?next.party[0]:next.player
-      const health=t.id==='heal'?Math.min(healed.maxHealth,healed.health+35):25
-      const actor={...healed,health}
-      return note({...next,expedition:{...exp,carried:{...exp.carried,medicine:exp.carried.medicine-1}},
-        field:{...next.field,...(revive?{companionDown:0}:{down:0})},
-        ...(revive?{party:[actor],characters:next.characters.map(c=>c.id===actor.id?actor:c)}:{player:actor})},actor.name+'恢复行动 · 药品 −1','success')
-    }
+    case 'station':return next
+    default:return completeAid(next,t.id)
   }
 }

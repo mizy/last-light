@@ -1,3 +1,4 @@
+import { inYard, yardGoal } from './courtyard'
 import { atWard, canDepart, dutyDay } from './shelter'
 import type { BuildingState, GameState } from './game-state'
 import type { Vec2 } from './types'
@@ -176,10 +177,11 @@ export function roomHint(s: GameState) {
 }
 
 export function isUnsafe(s: GameState) {
-  return s.field.down>0 || s.field.companionDown>0 || s.field.breach>0 || !!s.field.task || !s.player.alive || s.enemies.length > 0 || s.phase === 'disaster' || s.district.searchUntil !== null
+  return s.finale.live || s.field.down>0 || s.field.companionDown>0 || s.field.breach>0 || !!s.field.task || !s.player.alive || s.enemies.length > 0 || s.phase === 'disaster' || s.district.searchUntil !== null
 }
 
 export function districtGoal(s: GameState): Vec2 | undefined {
+  if(inYard(s)) return yardGoal(s)
   if(s.flags.tracking) return {x:900,y:380}
   if (s.mode !== 'district') return s.buildings.find(b=>b.id===s.expedition?.currentNode)?.position
   const { room, night, taken } = s.district

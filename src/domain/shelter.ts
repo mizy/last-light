@@ -40,6 +40,7 @@ export function remember(s:GameState,id:CrewId,text:string):GameState {
 export const arrivals = (s:GameState) => s.flags.gateSealed && !s.flags.eveContact && dutyDay(s)>=3
 export const hasClue = (s:GameState) => !!(s.flags.eveAccepted || s.flags.eveClue || s.district.searched.includes('water'))
 export function patientPlace(s:GameState,i:number) {
+  if (s.flags.evacuated && !s.flags.eveRefused) return '维护通道'
   if (s.flags.eveAccepted) return i+4 <= s.settlement.capacity ? '医疗区' : '门厅缺床'
   if (s.flags.eveAided) return '车库暖棚'
   if (s.flags.eveOutside) return '门外风棚'
@@ -48,6 +49,7 @@ export function patientPlace(s:GameState,i:number) {
 export function occupancy(s:GameState) {
   const names = ['主角','塞拉']
   if (s.flags.eveAccepted) names.push('伊芙',...patientNames)
+  if(s.flags.newNeighbours) names.push('电台员','引路人')
   return names.map((name,i)=>({name,bed:i<s.settlement.capacity ? i+1 : null}))
 }
 export function shelterObjective(s:GameState) {
@@ -61,10 +63,11 @@ export function shelterObjective(s:GameState) {
 }
 
 export function facilities(s:GameState) {
-  const gen=!!s.flags.gridOnline && s.resources.fuel>0
+  const outage=s.finale.outageUntil>s.clock.absoluteMinutes
+  const gen=!outage && !!s.flags.gridOnline && s.resources.fuel>0
   const supply = gen ? (s.flags.prepGeneratorRepaired ? 8 : 6) : 0
   const bank=s.resources.power
-  const connected=!!s.flags.gridOnline
+  const connected=!outage && !!s.flags.gridOnline
   const online=connected && (gen || bank>0)
   const water=!!(s.flags.prepWaterRepaired || s.flags.pumpRepaired || s.bunkerUpgrades.water)
   const pump=water && online && (gen || bank>=1)
@@ -92,6 +95,7 @@ export function repairVan(s:GameState):GameState {
 export function nextSupplyChange(s:GameState) {
   if (!s.flags.disasterStarted) return Infinity
   const f=facilities(s)
+  if (s.finale.outageUntil>s.clock.absoluteMinutes) return s.finale.outageUntil-s.clock.absoluteMinutes
   if (f.gen) return s.resources.fuel*1440
   if (!f.online) return Infinity
   const load=2+Number(f.pump)+Number(f.medical)+Number(f.shop)
@@ -131,7 +135,7 @@ export function runShelter(s:GameState, minutes:number):GameState {
 
 export function tend(s:GameState,index:number,automatic=false):GameState {
   const p=s.shelter.patients[index]
-  if (!p || !s.flags.eveAccepted || !p.injury || p.treatedAt===dutyDay(s) || s.resources.medicine<1 ||
+  if (!p || s.flags.evacuated || !s.flags.eveAccepted || !p.injury || p.treatedAt===dutyDay(s) || s.resources.medicine<1 ||
     (automatic && (!facilities(s).medical || patientPlace(s,index)!=='医疗区'))) return s
   const patients=s.shelter.patients.slice()
   patients[index]={injury:Math.max(0,p.injury-(s.flags.linFound ? 2 : 1)),treatedAt:dutyDay(s)}
@@ -155,6 +159,8 @@ export function dawnReport(s:GameState):GameState {
     next=remember({...next,shelter:{...next.shelter,response,patients},flags:{...next.flags,signal:true}},'eve','带周岚和陈川抵达门外，等待你的决定。')
     next={...next,characters:next.characters.map(c=>c.id==='eve'?{...c,position:{x:765,y:729}}:c)}
     notes.push('两名伤员抵达门外')
+  } else if (s.flags.evacuated && !s.flags.eveRefused) {
+    notes.push('伤员已转至维护通道，保留原床位')
   } else if (s.shelter.patients.length && (s.flags.eveOutside || !s.flags.eveContact)) {
     next={...next,shelter:{...next.shelter,patients:s.shelter.patients.map(p=>({...p,injury:Math.min(3,p.injury+1)}))}}
     notes.push('露宿受冻，伤势恶化')
@@ -212,7 +218,7 @@ export function careEvent(s:GameState):ActiveEvent {
   const extra=s.settlement.population>s.settlement.capacity
   const choices:EventChoice[]=patientNames.map((name,i)=>{
     const p=s.shelter.patients[i]
-    const reason=!p?.injury ? '已稳定' : p.treatedAt===dutyDay(s) ? '今天已换药' : s.resources.medicine<1 ? '缺药' : ''
+    const reason=s.flags.evacuated ? '已转移' : !p?.injury ? '已稳定' : p.treatedAt===dutyDay(s) ? '今天已换药' : s.resources.medicine<1 ? '缺药' : ''
     return {id:i===0?'care.a':'care.b',label:`为${name}换药`,disabled:!!reason,
       detail:`${patientPlace(s,i)} · 伤势 ${p?.injury} · ${reason || '药品 −1，伤势 −'+(s.flags.linFound?2:1)+'，30 分钟'}`}
   })
@@ -328,6 +334,7 @@ export function personVisible(s:GameState,id:string):boolean {
   return true
 }
 export function patientPoint(s:GameState,i:number):Vec2 {
+  if (s.flags.evacuated) return {x:i?335:65,y:105}
   if (s.flags.eveAccepted) return i===0 ? {x:79,y:184} : patientPlace(s,i)==='医疗区' ? {x:309,y:256} : {x:116,y:300}
   const camp=s.flags.eveAided
   return {x:camp?510+i*80:788+i*94,y:camp?729:771}
@@ -336,7 +343,8 @@ export function patientPoint(s:GameState,i:number):Vec2 {
 export function commandCompanion(s:GameState,order:ShelterState['order']):GameState {
   if (s.paused || s.currentEvent || !s.player.alive || s.district.night!=='sealed' || s.district.room ||
     s.shelter.order===order || !ORDERS.includes(order)) return s
-  if (s.expedition) return {...s,shelter:{...s.shelter,order}}
+  if (s.phase==='summary') return s
+  if (s.expedition || s.finale.live) return {...s,shelter:{...s.shelter,order}}
   const who=s.shelter.companion
   const characters=s.characters.map(c=>c.id===who?{...c,position:order==='return'?{x:835,y:712}:{...s.player.position}}:c)
   return {...s,characters,party:order==='return'?[]:characters.filter(c=>c.id===who),shelter:{...s.shelter,order}}

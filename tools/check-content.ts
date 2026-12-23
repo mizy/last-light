@@ -23,7 +23,7 @@ if (orphaned.length) {
   console.error(`Content IDs not documented in docs/content-id-manifest.md: ${orphaned.join(', ')}`)
   process.exit(1)
 }
-const runtimeFiles = ['src/domain/field-map.ts', 'src/domain/expedition.ts', 'src/domain/shelter.ts', 'src/domain/game-state.ts', 'src/domain/world-projection.ts', 'src/ui/GameScene.tsx']
+const runtimeFiles = ['src/domain/finale.ts', 'src/domain/courtyard.ts', 'src/domain/field-map.ts', 'src/domain/expedition.ts', 'src/domain/shelter.ts', 'src/domain/game-state.ts', 'src/domain/world-projection.ts', 'src/ui/GameScene.tsx']
 const namespaces = new Set([...implemented].map(id => id.split('.')[0]))
 const runtimeUsed = new Set<string>()
 for (const file of runtimeFiles) {

@@ -207,3 +207,14 @@ footer span { color:var(--dim); }
   .commands button { padding:4px; min-height:32px; }
   .field .action { bottom:16px; }
 }
+.event-panel p { white-space: pre-line }
+.event-panel:has(.chapter-lines) { width:min(100%,610px) }
+.chapter-lines { display:grid; gap:4px; border-block:1px solid #4b696c; padding:10px 0; margin:4px 0 12px }
+.chapter-lines div { font-size:14px; color:#d7e6e1; line-height:1.6 }
+.chapter-lines div:first-child,.chapter-lines div:last-child { color:var(--amber) }
+.chapter-lines div:last-child { padding-top:6px }
+.epilogue footer nav,.epilogue .touch-actions button:nth-child(n+3) {display:none}
+.epilogue footer {justify-content:flex-start}
+@media (min-width:1000px) and (pointer:fine) {
+  .field .action {left:auto;right:36px;transform:none}
+}

@@ -1,4 +1,4 @@
-import { evacuate, meetEve, waitDawn } from './night-route'
+import { finishFirstChapter, evacuate, meetEve, waitDawn } from './night-route'
 import { createWorldSnapshot, getNearbyInteractions, interact, chooseEvent, resetGame, retreatAfterDefeat, togglePause, type GameState } from '../src/domain'
 import { BACKUP_SAVE_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION, hasSave, loadGame, saveGame } from '../src/storage'
 
@@ -50,8 +50,7 @@ assert(interact(at(organized, 1525, 110), 'district.highway_checkpoint').current
 
 const mockStorage = new Map<string, string>()
 let failSetItemKey: string | null = null
-const testGlobal = globalThis as typeof globalThis & { window: { localStorage: Storage } }
-testGlobal.window = {
+const baseWindow: { localStorage: Storage } = {
   localStorage: {
     getItem: key => mockStorage.get(key) ?? null,
     setItem: (key, value) => {
@@ -64,6 +63,7 @@ testGlobal.window = {
     get length() { return mockStorage.size },
   },
 }
+Object.defineProperty(globalThis, 'window', { configurable: true, value: baseWindow })
 const saved = saveGame(state, 1234)
 assert(saved.ok, 'versioned save must succeed with local storage')
 assert(mockStorage.has(SAVE_KEY) && !mockStorage.has(BACKUP_SAVE_KEY), 'first save must write primary only')
@@ -83,7 +83,7 @@ assert(restored.ok && restored.source === 'backup' && restored.savedAt === 1235,
 
 const backupRaw = mockStorage.get(BACKUP_SAVE_KEY)
 assert(backupRaw, 'backup envelope must exist for malformed save tests')
-function mutateEnvelope(mutate: (state: Record<string, unknown>) => void): string {
+const mutateEnvelope = (mutate: (state: Record<string, unknown>) => void): string => {
   const envelope = JSON.parse(backupRaw) as { state: Record<string, unknown> }
   mutate(envelope.state)
   return JSON.stringify(envelope)
@@ -129,8 +129,7 @@ mockStorage.set(SAVE_KEY, mutateEnvelope(input => { input.mode = 'unknown' }))
 const malformed = loadGame()
 assert(!malformed.ok && malformed.code === 'corrupt', 'malformed primary without backup must report corrupt')
 
-const baseWindow = testGlobal.window as unknown as Record<string, unknown>
-const originalLocalStorage = testGlobal.window.localStorage
+const originalLocalStorage = baseWindow.localStorage
 Object.defineProperty(baseWindow, 'localStorage', { configurable: true, get() { throw new DOMException('blocked', 'SecurityError') } })
 assert(hasSave() === false, 'blocked storage must report no save instead of throwing')
 const blockedLoad = loadGame()
@@ -191,13 +190,12 @@ flow = chooseEvent(interact(at(flow, bunker.x, bunker.y + 50), 'district.bunker'
 const upgradeBase: GameState = { ...flow, phase: 'upgrade', currentEvent: null, player: { ...flow.player, position: { x: bunker.x, y: bunker.y + 50 } } }
 const poorUpgrade = interact({ ...upgradeBase, resources: { ...flow.resources, materials: 7, power: 10 } }, 'district.bunker')
 assert(poorUpgrade.currentEvent === null && poorUpgrade.phase === 'raid', 'unaffordable upgrade must advance to raid without a dead-end event')
-assert(interact(poorUpgrade, 'district.bunker').currentEvent?.id === 'raid.small', 'unaffordable upgrade must still expose raid event')
+assert(interact(poorUpgrade, 'district.bunker').currentEvent?.id === 'chapter.watch', 'unaffordable upgrade must still expose raid event')
 const partialUpgrade = interact({ ...upgradeBase, resources: { ...flow.resources, materials: 8, power: 10 } }, 'district.bunker')
 assert(partialUpgrade.currentEvent?.id === 'bunker.upgrade' && partialUpgrade.currentEvent.choices.every(choice => !choice.disabled), 'upgrade event must only list affordable choices')
 assert(partialUpgrade.currentEvent.choices.length === 1 && partialUpgrade.currentEvent.choices[0].id === 'upgrade.water', 'materials 8 should only offer water upgrade')
 flow = chooseEvent(interact(at(flow, bunker.x, bunker.y + 50), 'district.bunker'), 'upgrade.water')
-flow = chooseEvent(interact(at(flow, bunker.x, bunker.y + 50), 'district.bunker'), 'raid.defend')
-flow = chooseEvent(interact(at(flow, bunker.x, bunker.y + 50), 'district.bunker'), 'hook.open_settlement')
+flow = finishFirstChapter(flow)
 assert(flow.currentEvent?.id === 'slice.summary' && flow.phase === 'summary' && flow.settlement.capacity === 6, 'raid and act-two hook must reach the slice summary')
 const summaryState = flow
 const exitState = chooseEvent(summaryState, 'summary.exit')

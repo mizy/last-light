@@ -1,5 +1,7 @@
 import { regions, routes } from './field-map'
-import { fieldAction } from './combat'
+import { initialFinale, inYard, type Finale, type Plan } from './courtyard'
+import { finaleEvent, startWatch, tickWatch, waitMinutes, decideEnding, yardActions, yardInteract } from './finale'
+import { fieldAttack, fieldAction } from './combat'
 import { initialField, gateway, departure, depart, nodeEvent, enterNode, signReceipt, extract,
   resolveField, runField, attackOnRoute, type FieldState } from './expedition'
 import {
@@ -103,6 +105,7 @@ export type GameState = {
   worldSeed: string
   phase: GamePhase
   prepDay: number
+  finale: Finale
   field: FieldState
   shelter: ShelterState
   district: DistrictState
@@ -183,7 +186,7 @@ const char = (id: string, name: string, role: string, position: Vec2, options: P
 const supplies = { food: 60, water: 40, fuel: 20, power: 30, medicine: 8, materials: 20, ammunition: 18 }
 export const initialGameState: GameState = {
   schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, worldSeed: 'last-light-slice-001',
-  field:initialField, shelter: initialShelter, district: initialDistrict, phase: 'preparation', prepDay: -7, money: 40,
+  finale:initialFinale, field:initialField, shelter: initialShelter, district: initialDistrict, phase: 'preparation', prepDay: -7, money: 40,
   bunkerUpgrades: { medical: false, workshop: false, water: false, gate: false }, pausedBy: null,
   clock: { absoluteMinutes: -7 * 1440 + 600, day: -7, minuteOfDay: 600, timeScale: 4 },
   mode: 'district', paused: false,
@@ -255,6 +258,7 @@ export function isAtHome(state: GameState) {
 }
 
 export function getLocation(state: GameState) {
+  if(inYard(state)) return state.finale.live ? '地堡前院' : '第一章尾声'
   if (atWard(state)) return '地堡 · 医疗与值班室'
   if (state.district.room) return roomName(state.district.room)
   if (state.mode === 'district' && near(state.player.position, post,42)) return '商街值守点'
@@ -263,7 +267,11 @@ export function getLocation(state: GameState) {
 
 export type Interaction = CityInteraction | { id: string; label: string; detail: string; type: 'building' | 'character' | 'enemy' }
 export function getNearbyInteractions(state: GameState): Interaction[] {
-  if(state.expedition) {
+  if(inYard(state)) {
+    const actions=yardActions(state)
+    if(actions.length || !state.enemies.length) return actions
+  }
+  if(state.expedition || state.finale.live) {
     if(!state.player.health||state.field.task) return []
     if(state.enemies.length||state.field.breach) {
       const targets=state.enemies.filter(e=>distance(e.position,state.player.position)<=256)
@@ -332,15 +340,6 @@ function startEveEvent(state: GameState): GameState {
 
 function startExpeditionEvent(state:GameState):GameState {
   return {...state,currentEvent:departure(state)}
-}
-
-function startRaidEvent(state: GameState): GameState {
-  return { ...state, currentEvent: makeChoiceEvent('raid.small', '地堡袭扰', '外面有人在试门。他们知道这里还有电。你需要在实时世界里决定先保护什么。', [
-    { id: 'raid.defend', label: '迎战', detail: '弹药 -4，设施安全，可能轻伤' },
-    { id: 'raid.negotiate', label: '谈判', detail: '食物 -4 或燃料 -2，敌意下降' },
-    { id: 'raid.hide', label: '隐藏灯光', detail: '一个设施停摆 24 个游戏小时' },
-    { id: 'raid.move_wounded', label: '转移伤员', detail: '燃料 -3，入口受损' },
-  ], '塞拉') }
 }
 
 function startPreparationEvent(state: GameState): GameState {
@@ -436,21 +435,7 @@ function startUpgradeEvent(state: GameState): GameState {
   return { ...state, currentEvent: makeChoiceEvent('bunker.upgrade', '地堡升级', '本轮可完成一项基础升级。先去检查站可再出发，升级后进入防守准备。', choices) }
 }
 
-function startAct2Event(state: GameState): GameState {
-  return { ...state, currentEvent: makeChoiceEvent('act2.hook', '高能实验区的信号', '远处的灯在雪线后重新亮起。你可以把地堡关成一个安全的壳，也可以向新的幸存者开放入口。', [
-    { id: 'hook.close_bunker', label: '关闭地堡', detail: '安全 +1，保持封闭' },
-    { id: 'hook.open_settlement', label: '开放聚落', detail: '人口容量 +2，威胁 +1，迎来更多线索' },
-    { id: 'hook.record_signal', label: '记录信号后观望', detail: '获得高能实验区线索，暂不改变入口' },
-  ]) }
-}
 
-function startSummaryEvent(state: GameState): GameState {
-  return { ...state, currentEvent: makeChoiceEvent('slice.summary', '首个切片完成', '你已经看到一次准备、远征、结算、升级和袭扰的完整后果。第二幕从这条高能信号继续。', [
-    { id: 'summary.continue', label: '继续保留当前世界', detail: '停在第二幕开端，后续内容仍可接入' },
-    { id: 'summary.restart', label: '重新开始', detail: '回到第 -7 天，保留本地设置' },
-    { id: 'summary.exit', label: '返回标题', detail: '先保存当前世界' },
-  ]) }
-}
 
 function preparationCost(choice: ChoiceId) {
   if (choice === 'prep1.escort_contact' || choice === 'prep5.work') return 180
@@ -598,6 +583,7 @@ function cityAction(s: GameState, id: CityAction): GameState {
 
 export type CargoCommand = 'store' | 'pack' | 'use'
 export function manageCargo(s: GameState, command: CargoCommand, item: Cargo) {
+  if(inYard(s)) return s
   if (s.mode !== 'district' || s.paused || s.currentEvent || s.enemies.length || s.district.searchUntil !== null) return s
   const bag = { ...s.district.bag }, resources = { ...s.resources }, player = { ...s.player }
   if (command === 'use') {
@@ -783,30 +769,17 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
     next.phase = 'raid'
     next.objective = '回到地堡入口处理即将到来的袭扰'
     return log(next, `地堡升级完成：${choiceId.replace('upgrade.', '')}。`, 'success')
-  } else if (event.id === 'raid.small') {
-    if (choiceId === 'raid.defend') { next.resources = { ...next.resources, ammunition: Math.max(0, next.resources.ammunition - 4) }; next.settlement = { ...next.settlement, security: clamp(next.settlement.security + 4), threat: Math.max(0, next.settlement.threat - 1) }; next = log(next, '你用弹药守住了防爆门。', 'success') }
-    else if (choiceId === 'raid.negotiate') { const useFuel = next.resources.food < 4; next.resources = { ...next.resources, food: useFuel ? next.resources.food : next.resources.food - 4, fuel: useFuel ? Math.max(0, next.resources.fuel - 2) : next.resources.fuel }; next.settlement = { ...next.settlement, threat: Math.max(0, next.settlement.threat - 2), trust: clamp(next.settlement.trust + 2) }; next = log(next, '谈判换来一晚安静，但地堡的位置已经暴露。', 'success') }
-    else if (choiceId === 'raid.hide') { next.settlement = { ...next.settlement, threat: Math.max(0, next.settlement.threat - 1), security: Math.max(0, next.settlement.security - 3) }; next = log(next, '你关闭灯光，让一个设施停摆 24 个游戏小时。', 'warning') }
-    else { next.resources = { ...next.resources, fuel: Math.max(0, next.resources.fuel - 3) }; next.settlement = { ...next.settlement, security: Math.max(0, next.settlement.security - 5) }; next = log(next, '伤员被转移了，但入口受到损坏。', 'warning') }
-    next.flags = { ...next.flags, raidDone: true }; next.phase = 'act2'; next.objective = '查看地堡状态和高能实验区线索'
-  } else if (event.id === 'act2.hook') {
-    if (choiceId === 'hook.close_bunker') {
-      next.flags = { ...next.flags, act2ChoiceMade: true, settlementEntryClosed: true }
-      next.settlement = { ...next.settlement, security: clamp(next.settlement.security + 1) }
-    } else if (choiceId === 'hook.open_settlement') {
-      next.flags = { ...next.flags, act2ChoiceMade: true, settlementEntryOpen: true }
-      next.settlement = { ...next.settlement, capacity: next.settlement.capacity + 2, threat: next.settlement.threat + 1 }
-    } else {
-      next.flags = { ...next.flags, act2ChoiceMade: true, labRumor: true }
-    }
-    next.flags = { ...next.flags, completed: true }
-    next.phase = 'summary'
-    next.objective = '首个切片完成，可继续探索第二幕开端'
-    return log(startSummaryEvent(next), '高能实验区的信号已经记录。首个切片进入阶段性总结。', 'success')
-  } else if (event.id === 'slice.summary') {
-    if (choiceId === 'summary.continue') return { ...next, phase: 'summary', objective: '第二幕开端：等待后续内容接入' }
-    if (choiceId === 'summary.restart') return resetGame()
-    return { ...next, objective: '当前世界可从标题页继续' }
+  } else if (event.id==='chapter.watch') {
+    const minutes=waitMinutes(next)
+    const rested=recover(advanceTime(next,minutes),minutes)
+    return {...rested,currentEvent:finaleEvent(rested)}
+  } else if (event.id==='raid.small') {
+    return startWatch(next,choiceId as Plan)
+  } else if (event.id==='act2.hook') {
+    return decideEnding(next,choiceId)
+  } else if (event.id==='slice.summary') {
+    if (choiceId==='summary.restart') return resetGame()
+    return {...next,objective:'第二幕线索已收录 · 在北门回看第一章记录'}
   }
   return next
 }
@@ -821,8 +794,20 @@ export function validShelterEvent(s:GameState):boolean {
     const expected=nodeEvent(s)
     return !!expected && check(expected)
   }
-  if(s.expedition) return false
+  if(s.expedition || s.finale.live) return false
+  if (s.phase==='summary') {
+    const entry=yardActions(s).find(i=>event.id==='slice.summary'?i.id==='book':i.id!=='book')
+    if(!entry) return false
+    const expected=yardInteract(s,entry.id).currentEvent!
+    return check(expected) && event.title===expected.title
+  }
   switch (event.id) {
+    case 'chapter.visit':
+    case 'slice.summary':return false
+    case 'raid.small':
+    case 'act2.hook':
+    case 'chapter.watch':
+      return (s.phase==='raid'||s.phase==='act2') && isAtHome(s) && !s.district.room && check(finaleEvent(s))
     case 'return.settlement':return s.phase==='return' && s.flags.returnPending && isAtHome(s) && check(startReturnEvent(s).currentEvent!)
     case 'bunker.upgrade': {
       const actual=startUpgradeEvent(s).currentEvent
@@ -857,7 +842,7 @@ export function chooseEvent(state: GameState, choiceId: ChoiceId): GameState {
   const choice = state.currentEvent.choices.find(c => c.id === choiceId)
   if (!choice || choice.disabled) return state
   const next = completeEvent({ ...state, step: state.step + 1 }, state.currentEvent, choiceId)
-  if (state.expedition || next.field.task || next.phase === 'summary' || next.currentEvent || next.enemies.length || next.clock.absoluteMinutes !== state.clock.absoluteMinutes ||
+  if (state.expedition || next.finale.live || next.field.task || next.phase === 'summary' || next.currentEvent || next.enemies.length || next.clock.absoluteMinutes !== state.clock.absoluteMinutes ||
       choiceId === 'shift.cancel' || choiceId === 'prep.explore' || choiceId === 'prep.rest' || choiceId === 'disaster.enter_shelter') return next
   return advanceTime(next, 15)
 }
@@ -880,7 +865,8 @@ export function movePlayer(state: GameState, direction: Vec2, deltaMs: number, s
   const nextPos = add(state.player.position, scale(d, speed * deltaMs / 1000))
   const player = { ...state.player, position: resolvePlayerPosition(state, nextPos), stamina: clamp(state.player.stamina - (running ? 18 : -8) * deltaMs / 1000, 0, 100) }
   let next = { ...state, player, step: state.step + 1 }
-  if(state.expedition) return {...next,field:{...next.field,moving:.12}}
+  if(state.phase==='summary') return next
+  if(state.expedition || state.finale.live) return {...next,field:{...next.field,moving:.12}}
   if (state.district.room) return state.shelter.order!=='follow'?next:updateCharacter(next,state.shelter.companion,{position:{x:player.position.x+24,y:player.position.y+14}})
   if (state.mode === 'district') {
     next = discoverRoads(next)
@@ -940,6 +926,8 @@ export function moveActor(state: GameState, actorId: string, direction: Vec2, de
 
 export function attack(state: GameState, mode: 'melee' | 'ranged'): GameState {
   if (state.paused || state.currentEvent || state.district.searchUntil !== null) return state
+  if(state.phase==='summary') return state
+  if(state.finale.live) return fieldAttack(state,mode==='ranged')
   if(state.expedition) return attackOnRoute(state,mode==='ranged')
   const target = state.enemies.filter(e => distance(state.player.position, e.position) < (mode === 'ranged' ? 155 : 48)).sort((a, b) => distance(state.player.position, a.position) - distance(state.player.position, b.position))[0]
   if (!target) return log(state, mode === 'ranged' ? '没有锁定到远程目标。' : '近战范围内没有目标。', 'warning')
@@ -973,6 +961,7 @@ export function interact(state: GameState, targetId?: string): GameState {
   const interactions = getNearbyInteractions(state)
   const target = targetId ? interactions.find(x => x.id === targetId) : interactions.find(i => i.id !== 'enter')
   if (!target) return log(state, '附近没有可交互目标。', 'warning')
+  if(inYard(state) && target.type!=='enemy') return yardInteract(state,target.id)
   if(target.id==='trail') return log({...state,field:{...state.field,task:{id:'trail',left:5}}},'正在拆除追踪器。')
   if(target.type==='building' && target.id===gateway(state)) return startExpeditionEvent(state)
   if (target.type === 'city') return cityAction(state, target.id)
@@ -1050,8 +1039,8 @@ function interactBuilding(state: GameState, b: BuildingState): GameState {
       }
       if (state.phase === 'return' && state.flags.returnPending) return startReturnEvent(state)
       if (state.phase === 'upgrade') return startUpgradeEvent(state)
-      if (state.phase === 'raid' && !state.flags.raidDone) return startRaidEvent(state)
-      if (state.phase === 'act2' && !state.flags.act2ChoiceMade) return startAct2Event(state)
+      if (state.phase === 'raid' && !state.flags.raidDone) return {...state,currentEvent:finaleEvent(state)}
+      if (state.phase === 'act2' && !state.flags.act2ChoiceMade) return {...state,currentEvent:finaleEvent(state)}
     }
     if (b.kind === 'cafe') {
       const next={...state,flags:{...state.flags,signal:true}}
@@ -1081,17 +1070,19 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
 
 // All elapsed time, including explicit rests, crosses the same schedule boundaries.
 function advanceTime(state: GameState, minutes: number): GameState {
-  if (state.paused || state.currentEvent || minutes <= 0 || !Number.isFinite(minutes)) return state
+  if (state.phase==='summary' || state.paused || state.currentEvent || minutes <= 0 || !Number.isFinite(minutes)) return state
   const end = state.clock.absoluteMinutes + minutes
   let next = state
   while (next.clock.absoluteMinutes < end && !next.paused && !next.currentEvent) {
     const { day, minuteOfDay: t, absoluteMinutes: now } = next.clock
     const boundary = day * 1440 + (t < 360 ? 360 : t < 1320 ? 1320 : 1440)
-    const until = Math.min(end, boundary, now+nextSupplyChange(next), next.enemies.length || next.field.breach || next.field.task || next.field.down ? now + .4 : Infinity)
+    const until = Math.min(end, boundary, now+nextSupplyChange(next), next.finale.live || next.enemies.length || next.field.breach || next.field.task || next.field.down ? now + .4 : Infinity)
     if (until <= now) break
+    const guarding=next.finale.live
     const away=!!next.expedition
     next = simulateInterval(next, until)
     const arrived=away&&!next.expedition
+    const resolved=guarding&&!next.finale.live
     if (next.phase === 'preparation' && next.clock.day > day) {
       if (next.clock.day >= 0) return startDisaster(next)
       next = { ...next, prepDay: next.clock.day, objective: preparationObjective(next) }
@@ -1101,6 +1092,7 @@ function advanceTime(state: GameState, minutes: number): GameState {
         if(next.clock.day===0) continue
         next=dawnReport(next)
         next=log(next,next.shelter.reports[0].text)
+        if(resolved) return next
         if(arrived) return advanceTime(next,next.field.receipts[0].minutes)
         continue
       }
@@ -1114,6 +1106,7 @@ function advanceTime(state: GameState, minutes: number): GameState {
       next = log({ ...next, lastReportAt: until, district:{ ...next.district, medicineUsed:0 }, reportStart: { ...next.resources } },
         `第 ${next.clock.day} 天 06:00 日报 · 净变化 ${changes.join(' / ')}`)
     }
+    if(resolved) return next
     if(arrived) return advanceTime(next,next.field.receipts[0].minutes)
   }
   return next
@@ -1133,6 +1126,7 @@ function simulateInterval(state: GameState, until: number): GameState {
     next={...next,resources}
   }
   next={...next,step:state.step+1}
+  if(next.finale.live) return tickWatch(next,minutes/state.clock.timeScale)
   if (next.mode !== 'district' && next.expedition) {
     const night = state.clock.minuteOfDay >= 1320 || state.clock.minuteOfDay < 360
     next = updateCharacter(next, 'player', { cold: clamp(next.player.cold + (night ? minutes / 80 : minutes / 180) + (!next.expedition.vehicle ? minutes / 120 : 0)), stamina: clamp(next.player.stamina + minutes * (next.field.moving ? 0 : 3)) })

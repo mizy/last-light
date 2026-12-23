@@ -1,12 +1,12 @@
 {
   "name": "last-light-prototype",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit --incremental false && vite build",
-    "test": "bun tools/test-domain.ts && bun tools/test-m1.ts && bun tools/test-m2.ts && bun tools/test-m3.ts && bun tools/test-m4.ts",
+    "test": "bun tools/test-domain.ts && bun tools/test-m1.ts && bun tools/test-m2.ts && bun tools/test-m3.ts && bun tools/test-m4.ts && bun tools/test-m5.ts",
     "content:check": "bun tools/check-content.ts",
     "assets:check": "bun tools/check-assets.ts",
     "rigging:check": "bun tools/check-rigging.ts",

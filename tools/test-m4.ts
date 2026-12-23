@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync, writeFileSync } from 'node:fs'
 import {
-  attack, capacity, chooseEvent, commandCompanion, createWorldSnapshot, fieldAction, fieldCover,
+  SAVE_SCHEMA_VERSION, attack, capacity, chooseEvent, commandCompanion, createWorldSnapshot, fieldAction, fieldCover,
   interact, isUnsafe, movePlayer, payload, resetGame, resumeFromPause, retreatAfterDefeat,
   stepSimulation, togglePause, weight, type ChoiceId, type GameState,
 } from '../src/domain'
@@ -37,7 +37,7 @@ const home=waitDawn(chooseEvent(meetEve(choose(recovered,'shelter1.check_radio')
 const old=readFileSync('tools/fixtures/save-v4.json','utf8')
 db.set(SAVE_KEY,old)
 const loaded=readSlot('primary')
-assert(loaded.ok && loaded.migrated && loaded.state.schemaVersion===5)
+assert(loaded.ok && loaded.migrated && loaded.state.schemaVersion===SAVE_SCHEMA_VERSION)
 assert.equal(loaded.state.enemies.length,3)
 assert.deepEqual(loaded.state.field.cleared,['region.logistics.tollgate'])
 assert.equal(db.get(SAVE_KEY),old)
@@ -247,11 +247,42 @@ assert(cluster[0].every((_,i)=>new Set(cluster.map(v=>v[i])).size>1))
 const again=choose(at(interact(gate(sign(fallen),'expedition.prepare.radio')),500,220),'region.logistics.warehouse.combat')
 assert.deepEqual(again.enemies,defeated.enemies)
 assert.equal(again.field.breach,defeated.field.breach)
-const flank=at(raiders,raiders.enemies[2].position.x-27,raiders.enemies[2].position.y)
-const leader=attack({...flank,selectedTargetId:raiders.enemies[2].id,
-  enemies:raiders.enemies.map(e=>e.role==='leader'?{...e,health:10}:e)},'melee')
+function dropLeader(s:GameState) {
+  const chief=s.enemies.find(e=>e.role==='leader')!
+  const flank=at(s,chief.position.x-27,chief.position.y)
+  return attack({...flank,selectedTargetId:chief.id,
+    enemies:s.enemies.map(e=>e===chief?{...e,health:10}:e)},'melee')
+}
+const silent=choose(at(choose(work,'region.logistics.workshop.stealth'),900,380),'region.logistics.raider_camp.combat')
+const leader=dropLeader(silent)
 assert.equal(leader.enemies.length,0)
 assert(leader.flags.raiderHostile && leader.flags.raiderCampResolved)
+assert(raiders.field.pursuit) // ram followed by restarting the workshop
+for(const [battle,labSite] of [[raiders,false],[labFight,true]] as const) {
+  const alert=restore(dropLeader({...battle,field:{...battle.field,pursuit:true,noise:3}}))
+  assert.equal(alert.enemies.length,1)
+  assert.equal(alert.enemies[0].kind,'灰壳犬')
+  assert.equal(alert.field.breach,30)
+  assert(!alert.flags.raiderCampResolved && !alert.flags.labEvidence)
+  assert(!saveGame({...alert,field:{...alert.field,breach:31}},7,'interrupt').ok)
+  const between=restore(tick({...alert,enemies:[]},5))
+  assert(isUnsafe(between) && !interact(between).currentEvent)
+  const withdrawn=restore(tick(fieldAction(between,'escape'),3.1))
+  const returned=interact(gate(sign(withdrawn),labSite?'expedition.prepare.lab':'expedition.prepare.radio'))
+  const reentry=labSite?choose(at(returned,820,600),'region.lab.archive.combat'):
+    choose(at(returned,900,380),'region.logistics.raider_camp.combat')
+  assert.equal(reentry.field.breach,withdrawn.field.remaining[labSite?'lab':'logistics']!.breach)
+  const second=restore(tick(reentry,2.2))
+  assert.equal(second.enemies.length,1)
+  const third=restore(tick({...second,enemies:[]},12))
+  assert.equal(third.enemies.length,1)
+  const secured=restore(tick({...third,enemies:[],field:{...third.field,pursuit:true}},8))
+  assert.equal(secured.field.breach,0)
+  assert(!secured.enemies.length && !secured.field.pursuit)
+  assert(labSite?secured.flags.labBattle && secured.flags.labEvidence:secured.flags.raiderCampResolved)
+  assert.deepEqual(tick(secured,32).expedition!.loot,secured.expedition!.loot)
+}
+console.log('M5 · quiet rout, noisy pursuit, pause, retreat, return during a wave and one reward passed')
 const monster=beast.enemies[0]
 const positioned={...beast,enemies:[{...monster,position:{x:560,y:700},facing:{x:520,y:700}}]}
 const front=attack(positioned,'ranged'),rear=attack(at(positioned,590,700),'ranged')
@@ -293,3 +324,20 @@ const shot={...labFight,party:[],enemies:[sniper]}
 assert.equal(tick(shot,.2).player.health,shot.player.health-22)
 assert.equal(tick(at(shot,820,560),.2).player.health,shot.player.health)
 console.log('Intact cover stopped gang fire, charge damage persisted, exposed shots and sniper sidestep passed')
+
+// The last pursuing dog used to oscillate behind the workshop at this seed.
+// A second crate below the shed also intersects the desired flanking route.
+const workshopSeed='2111975702-883320401-258021006-141305867'
+const behindCrate={...at(beast,497,697),worldSeed:workshopSeed,enemies:[],
+  flags:{...beast.flags,'pursuit.region.logistics.workshop':true},
+  party:[{...beast.party[0],id:'eve',position:{x:469,y:708}}],
+  field:{...beast.field,breach:8.01,noise:3,decay:10,pursuit:false}}
+const lastDog=tick(behindCrate,.08)
+assert.equal(lastDog.enemies.length,1)
+for(const frame of [33,50,100]) {
+  let chase=lastDog
+  const inReach=()=>chase.enemies.some(e=>Math.hypot(e.position.x-497,e.position.y-697)<48)
+  for(let t=0;t<7000&&!inReach();t+=frame) chase=stepSimulation(chase,frame)
+  assert(inReach(),'pursuit path at '+frame+' ms')
+}
+console.log('Workshop pursuit navigated both shed and crate at 33/50/100 ms')

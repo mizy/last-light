@@ -1,7 +1,7 @@
 import {
-  migrateField, payload, capacity, routes, tasks, weight,
+  validFinale, migrateFinale, migrateField, payload, capacity, routes, tasks, weight,
   CREW, REPLIES, ORDERS, dutyDay, migrateShelter, arrivals, validShelterEvent,
-  NIGHT_STAGES, CARGO, districtMap, isSite, roomBounds, isUnsafe, startDisaster, near, desk,
+  validBreach, NIGHT_STAGES, CARGO, districtMap, isSite, roomBounds, isUnsafe, startDisaster, near, desk,
   BUNKER_UPGRADE_IDS,
   BUILDING_KINDS,
   CHOICE_IDS,
@@ -27,7 +27,19 @@ import {
 export { SAVE_SCHEMA_VERSION }
 export const MANUAL_SLOTS = ['slot1', 'slot2', 'slot3'] as const
 export type SaveSlot = typeof MANUAL_SLOTS[number] | 'primary' | 'interrupt' | 'archiveOpen' | 'archiveClosed' | 'archiveSignal'
-export type ReadSlot = SaveSlot | 'backup'
+export type PastEnding = `archiveOpen.${number}` | `archiveClosed.${number}`
+export type ReadSlot = SaveSlot | 'backup' | PastEnding
+export function pastEndings():PastEnding[] {
+  const found:PastEnding[]=[]
+  try {
+    const storage=window.localStorage
+    for(let i=0;i<storage.length;i++) {
+      const name=storage.key(i)?.match(/^last-light-(archive(?:Open|Closed)\.\d+)$/)
+      if(name) found.push(name[1] as PastEnding)
+    }
+  } catch { return [] }
+  return found.sort().reverse()
+}
 export const INTERRUPT_KEY = 'last-light-interrupt'
 export const SAVE_KEY = 'last-light-save'
 export const BACKUP_SAVE_KEY = 'last-light-backup'
@@ -244,7 +256,7 @@ function validShelter(s:GameState) {
 function validField(s:GameState) {
   const f=s.field,e=s.expedition
   const nonnegative=(n:unknown)=>isFiniteNumber(n)&&n>=0
-  const region=(v:string)=>Object.hasOwnProperty.call(routes,v)
+  const region=(v:string):v is keyof typeof routes=>Object.hasOwnProperty.call(routes,v)
   const enemy=(v:GameState['enemies'][number])=>isEnemyState(v) && v.health>0 && v.health<=v.maxHealth &&
     (v.facing===undefined||isVec2(v.facing)) &&
     (!v.aim || (isVec2(v.aim) && isBoolean(v.aimBuddy) && nonnegative(v.windup))) &&
@@ -253,8 +265,9 @@ function validField(s:GameState) {
     !f.cleared.every(id=>isOneOf(id,EXPEDITION_NODE_IDS)&&!id.endsWith('.entrance')&&!id.endsWith('.exit')) ||
     !Array.isArray(f.broken)||!f.broken.every(isString)||!isRecord(f.remaining)||
     !Object.entries(f.remaining).every(([mode,r])=>region(mode)&&Array.isArray(r.foes)&&r.foes.every(enemy)&&
-      nonnegative(r.breach)&&r.breach<=32&&(!r.breach||mode==='logistics')&&(r.foes.length||r.breach)) ||
-    !isBoolean(f.delay)|| !nonnegative(f.breach)||f.breach>32||(f.breach && e?.currentNode!=='region.logistics.warehouse') ||
+      nonnegative(r.breach) && (!r.breach || validBreach(s,
+        routes[mode].find(b=>b.kind!=='entrance' && !f.cleared.includes(b.id))?.id,r.breach))&&(r.foes.length||r.breach)) ||
+    !isBoolean(f.delay)|| !nonnegative(f.breach)||(f.breach && !validBreach(s,e?.currentNode,f.breach)) ||
     !isBoolean(f.pursuit)||![f.noise,f.decay,f.cooldown,f.support,f.moving,f.down,f.companionDown,f.flash,f.hurt,f.muzzle,f.trips].every(nonnegative)||
     f.noise>3 || !Number.isInteger(f.trips) || !(f.target===null||isVec2(f.target))) return false
   if(!Array.isArray(f.receipts)||f.receipts.length>12||!f.receipts.every((r,i)=>region(r.region)&&
@@ -264,6 +277,14 @@ function validField(s:GameState) {
     RESOURCE_IDS.every(k=>r.loot[k]<=r.cargo[k]))) return false
   if((s.phase==='return')!==s.flags.returnPending || (f.trips>Number(!!e) && !f.receipts.length)) return false
   if(s.flags.tracking && (e?.currentNode!=='region.logistics.exit'||s.flags.trackerRemoved)) return false
+  if(s.finale.live) {
+    const buddy=s.party[0],task=f.task
+    return !e && !!buddy && buddy.joined && s.characters.some(c=>c.id===buddy.id && c.health===buddy.health &&
+      c.injury===buddy.injury && c.position.x===buddy.position.x && c.position.y===buddy.position.y) &&
+      s.enemies.every(enemy) && s.player.alive && !!(s.player.health||f.down) &&
+      (!task || (isFiniteNumber(task.left) && task.left>0 && task.left<=7 &&
+      (task.id!=='assist'||!!f.down) && (task.id!=='revive'||!!f.companionDown)))
+  }
   if(!e) return f.task===null && !f.down && !f.companionDown
   if(s.party.some(a=>a.health<0 || a.health>a.maxHealth || !s.characters.some(c=>c.id===a.id && c.health===a.health &&
     c.injury===a.injury && c.position.x===a.position.x && c.position.y===a.position.y))) return false
@@ -287,7 +308,7 @@ function validField(s:GameState) {
 
 function validWorld(s: GameState) {
   if (!Object.keys(initialGameState).every(key => Object.prototype.hasOwnProperty.call(s, key))) return false
-  if (!validField(s) || !validShelter(s) || !validDistrict(s) || !isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
+  if (!validFinale(s) || !validField(s) || !validShelter(s) || !validDistrict(s) || !isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
       !Array.isArray(s.inactiveBuildings) || !s.inactiveBuildings.every(isBuildingState)) return false
   if (!Object.keys(initialGameState.flags).every(key => typeof s.flags[key] === 'boolean')) return false
   const { absoluteMinutes, day, minuteOfDay, timeScale } = s.clock
@@ -342,7 +363,7 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     if (version > SAVE_SCHEMA_VERSION || (isRecord(state) && isFiniteNumber(state.schemaVersion) && state.schemaVersion > SAVE_SCHEMA_VERSION))
       return failure('future', '存档版本更高，已保留原档')
     const versions = [data.contentVersion, isRecord(state) ? state.contentVersion : undefined]
-    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0' && v !== '0.3.0' && v !== '0.4.0'))
+    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0' && v !== '0.3.0' && v !== '0.4.0' && v !== '0.5.0'))
       return failure('future', '未知内容版本，已保留原档')
     if (!isFiniteNumber(data.savedAt) || !hasStateShape(state) ||
         versions.some(v => v !== undefined && !isString(v)) ||
@@ -350,7 +371,7 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     if (version === 1 && (!state.buildings.length || !state.characters.length || !state.phase || !state.flags)) return invalid
     if (version === 2) {
       if (state.schemaVersion !== 2 || data.worldSeed !== state.worldSeed || versions.some(v => v !== '0.2.0') ||
-          !Object.keys(initialGameState).every(k => k === 'field' || k === 'district' || k === 'shelter' || Object.hasOwnProperty.call(state,k)) ||
+          !Object.keys(initialGameState).every(k => k === 'finale' || k === 'field' || k === 'district' || k === 'shelter' || Object.hasOwnProperty.call(state,k)) ||
           !Array.isArray(state.inactiveBuildings) || !state.inactiveBuildings.every(isBuildingState)) return invalid
       const active = state.mode === 'district'
       const city = active ? state.buildings : state.inactiveBuildings
@@ -361,15 +382,20 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     }
     if (!legacy && (versions.some(v => v !== CONTENT_VERSION) || data.worldSeed !== state.worldSeed)) return corrupt
     if (version===3 && (state.schemaVersion!==3 || versions.some(v=>v!=='0.3.0') || data.worldSeed!==state.worldSeed ||
-        !Object.keys(initialGameState).every(k=>k==='field'||k==='shelter' || Object.hasOwnProperty.call(state,k)) ||
+        !Object.keys(initialGameState).every(k=>k==='finale'||k==='field'||k==='shelter' || Object.hasOwnProperty.call(state,k)) ||
         !validDistrict(state))) return invalid
     if (version===4 && (state.schemaVersion!==4 || data.worldSeed!==state.worldSeed ||
-        versions.some(v=>v!=='0.4.0') || !Object.keys(initialGameState).every(k=>k==='field'||Object.hasOwnProperty.call(state,k)))) return invalid
-    if(legacy && !['district','logistics'].includes(state.mode)) return invalid
+        versions.some(v=>v!=='0.4.0') || !Object.keys(initialGameState).every(k=>k==='finale'||k==='field'||Object.hasOwnProperty.call(state,k)))) return invalid
+    if(version===5 && (state.schemaVersion!==5 || data.worldSeed!==state.worldSeed ||
+        versions.some(v=>v!=='0.5.0') || !Object.keys(initialGameState).every(k=>k==='finale'||Object.hasOwnProperty.call(state,k)))) return invalid
+    if(version<5 && !['district','logistics'].includes(state.mode)) return invalid
     const upgraded={...state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION}
-    const world=!legacy ? state : migrateField(version===4 ? migrateLedger(upgraded) :
-      migrateShelter(version===3 ? upgraded : migrateLegacy(state)))
+    const world=!legacy ? state : migrateFinale(version===5 ? upgraded : migrateField(version===4 ? migrateLedger(upgraded) :
+      migrateShelter(version===3 ? upgraded : migrateLegacy(state))))
     if (!validWorld(world)) return invalid
+    if (source.startsWith('archive') && (!world.flags.completed ||
+        source.startsWith('archiveOpen')!==!!world.flags.settlementEntryOpen ||
+        source.startsWith('archiveClosed')!==!!world.flags.settlementEntryClosed)) return invalid
     const message = [source === 'interrupt' ? '已恢复中断快照' : source === 'backup' ? '已从备份恢复' : '已读取存档',
       legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', world.flags.legacyLedger?'旧账缺少一次性支出明细':'',getLocation(world)].filter(Boolean).join(' · ')
     return { ok: true, source, state: world, savedAt: data.savedAt, migrated: legacy, message }
@@ -396,7 +422,8 @@ export function loadGame(): LoadResult {
 export function continueGame(): LoadResult {
   const snapshot = readSlot('interrupt')
   const safe = loadGame()
-  if (snapshot.ok && (!safe.ok || snapshot.savedAt >= safe.savedAt)) return snapshot
+  if (snapshot.ok && (!safe.ok || snapshot.savedAt > safe.savedAt ||
+      (snapshot.savedAt === safe.savedAt && snapshot.state.worldSeed===safe.state.worldSeed && isUnsafe(snapshot.state)))) return snapshot
   if (!snapshot.ok && snapshot.code !== 'missing') {
     if (!safe.ok) return { ...snapshot, message: `${snapshot.message} · ${safe.message}` }
     return { ...safe, message: `${snapshot.message} · 回退至${safe.message}` }
@@ -428,6 +455,15 @@ export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'p
     const serialized = JSON.stringify(envelope)
     const check = parse(serialized, slot)
     if (!check.ok) return { ok: false, code: 'serialization', message: `保存失败 · ${check.message}` }
+    // Keep the previous ending readable before publishing another run to its named slot.
+    if(slot==='archiveOpen'||slot==='archiveClosed') {
+      if(raw!==null && !previous.ok) return {ok:false,code:'protected',message:'原通关档不可读，已保留。请另存手动槽。'}
+      if(previous.ok && raw && previous.state.worldSeed!==state.worldSeed) {
+        let stamp=Number.isSafeInteger(previous.savedAt) && previous.savedAt>=0 && previous.savedAt<1e15 ? previous.savedAt : 0
+        while(storage.getItem(slotKey(`${slot}.${stamp}`))!==null) stamp++
+        storage.setItem(slotKey(`${slot}.${stamp}`),raw)
+      }
+    }
     const rotate = auto && previous.ok && raw !== null
     if (rotate) storage.setItem(BACKUP_SAVE_KEY, raw)
     try { storage.setItem(key, serialized) }

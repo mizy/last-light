@@ -1,9 +1,9 @@
-# 《雪停之前》首个可玩版本内容 ID 清单 v0.5.0
+# 《雪停之前》首个可玩版本内容 ID 清单 v0.6.0
 
 ## 1. 版本
 
 ```text
-contentVersion: 0.5.0
+contentVersion: 0.6.0
 ```
 
 本清单用于冻结首个可玩版本的内容标识。文案和数值可以调整，已发布 ID 的含义不能改变。
@@ -33,6 +33,8 @@ region.logistics
 return.settlement
 bunker.upgrade
 raid.small
+chapter.watch
+chapter.visit
 act2.hook
 slice.summary
 ```
@@ -127,6 +129,8 @@ upgrade.medical
 upgrade.workshop
 upgrade.water
 upgrade.gate
+chapter.wait
+chapter.back
 raid.defend
 raid.negotiate
 raid.hide
@@ -348,7 +352,7 @@ flag.slice.completed
 | `shelter.care` | 接纳后靠近病床 | `care.bed` 安置缺床者，`care.a`、`care.b` 按具名伤势与本班用药换药 | 回到病床，更新灯和床位 |
 | `shelter.desk` | 封门后在堡内北侧工作台 | `desk.power`、`desk.water`、`desk.medical`、`desk.repair` 查材料、工作状态与车况，`desk.sela`、`desk.eve` 需已接纳 | 回到值班台，更新供电、设施或外勤人员 |
 
-## 14. v0.5.0 外围与签收
+## 14. v0.6.0 外围与签收
 
 `interact` 按距离、区域和清点状态给出入口。`chooseEvent` 再次比对当前可用选择。三个区域的节点、战利品、在途行动和单据均由领域返回，UI 负责显示和存档。
 
@@ -359,3 +363,13 @@ flag.slice.completed
 | `region.relay` | `entrance` → `mast`，选 `repair` 或 `combat` → `exit.evacuate` | 接通中继，回收电力，记录内线 |
 | `region.lab` | `entrance` → `archive`，选 `scan` 或 `combat` → `exit.evacuate` | 伤势随情报变化，取证和药品入账。交火会增加敌意 |
 | `return.settlement` | 门口签收，`return1.crew` 消耗药品治疗外勤，`return1.bed` 仅超容时可铺床。原有三种处理均可签收 | 进入 `bunker.upgrade`，结清后可以再次出发。升级或资源不足时转到袭扰准备 |
+
+## 15. v0.6.0 前院与通关
+
+| 事件 | 操作 | 约束及后果 |
+| --- | --- | --- |
+| `chapter.watch` | `chapter.wait` 或 `shift.cancel` | 门口显式等待到第六天 18:00 或第七天 06:00。错过时直接进入对应事件。取消不耗时。 |
+| `raid.small` | `raid.defend`、`raid.negotiate`、`raid.hide`、`raid.move_wounded` | 选择后进前院，移动到工作点互动。任务取消不扣费，已拉下的电闸保持断电。完成、超时、退守或失能只结算一次。 |
+| `act2.hook` | `hook.record_signal`、`hook.close_bunker`、`hook.open_settlement` | 抄录后可回门前决定，旧版已完成的观望档仍可读取。封闭与开放分别归档。 |
+| `chapter.visit` | `chapter.back` | 前院岗位回访或查留言。再次访问不重复写经历。 |
+| `slice.summary` | `summary.continue`、`summary.restart`、`summary.exit` | 北门记录可随时重读，重开需确认，返回标题写中断。 |

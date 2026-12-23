@@ -3,8 +3,11 @@ import type { GameMode, Vec2 } from './types'
 import { districtMap } from './district-map'
 import { bridgeBoxes, roomBounds, roomBoxes, snowBlock, type DistrictState } from './district'
 
+import { yardBounds, yardCover, type Finale } from './courtyard'
 import { fieldCover } from './field-map'
 type CollisionState = {
+  finale?:Finale
+  phase?:string
   worldSeed?: string
   field?: { broken: string[] }
   mode: GameMode
@@ -27,6 +30,8 @@ export function getMapBounds(mode: GameMode) {
 }
 
 export function getBuildingCollisionBoxes(state: CollisionState): CollisionBox[] {
+  if (state.finale?.live && state.finale.gate>0) return [...yardCover,{id:'gate',x:741,y:962,width:188,height:8}]
+  if (state.finale?.live || state.phase==='summary') return yardCover
   if (state.mode !== 'district') return fieldCover(state.mode,state.worldSeed ?? '',state.field?.broken)
   const room = state.district?.room
   if (room) return room === 'bridge' || room === 'passage' ? bridgeBoxes : roomBoxes
@@ -52,7 +57,7 @@ function circleIntersectsBox(point: Vec2, radius: number, box: CollisionBox) {
 }
 
 export function resolvePlayerPosition(state: CollisionState, candidate: Vec2, radius = 18): Vec2 {
-  const bounds = state.district?.room ? roomBounds : getMapBounds(state.mode)
+  const bounds = state.finale?.live || state.phase==='summary' ? yardBounds : state.district?.room ? roomBounds : getMapBounds(state.mode)
   const bounded = { x: Math.max(bounds.x, Math.min(bounds.right, candidate.x)), y: Math.max(bounds.y, Math.min(bounds.bottom, candidate.y)) }
   const boxes = getBuildingCollisionBoxes(state)
   if (!boxes.some(box => circleIntersectsBox(bounded, radius, box))) return bounded

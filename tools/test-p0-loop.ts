@@ -1,4 +1,4 @@
-import { evacuate, meetEve, waitDawn } from './night-route'
+import { finishFirstChapter, evacuate, meetEve, waitDawn } from './night-route'
 import { chooseEvent, interact, resetGame, type GameState } from '../src/domain'
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -49,8 +49,7 @@ assert(state.mode === 'district' && state.phase === 'return' && state.flags.driv
 
 state = chooseEvent(interact(at(state, 835, 700), 'district.bunker'), 'return1.store_resources')
 state = chooseEvent(interact(at(state, 835, 700), 'district.bunker'), 'upgrade.water')
-state = chooseEvent(interact(at(state, 835, 700), 'district.bunker'), 'raid.defend')
-state = chooseEvent(interact(at(state, 835, 700), 'district.bunker'), 'hook.open_settlement')
+state = finishFirstChapter(state)
 assert(state.phase === 'summary' && state.currentEvent?.id === 'slice.summary', 'the P0 loop must reach a replayable summary boundary')
 
 const replay = resetGame()

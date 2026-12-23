@@ -27,3 +27,15 @@ export function meetEve(s:GameState) {
   const respond=chooseEvent(interact(second,'district.bunker'),'signal.reply')
   return interact(waitDawn(respond),'district.bunker')
 }
+
+// The old smoke routes still finish at the book, via the same two watches as the player.
+export function finishFirstChapter(s:GameState) {
+  const briefing=chooseEvent(interact(s,'district.bunker'),'chapter.wait')
+  const yard=chooseEvent(briefing,'raid.hide')
+  const off=stepSimulation(interact(walk(walk(yard,-170,0),0,65)),2200)
+  const shelter=walk(walk(off,170,0),0,-105)
+  const after=stepSimulation(interact(shelter),6200)
+  if(after.finale.result!=='held') throw new Error('Blackout route did not secure the yard')
+  const signal=chooseEvent(interact(after,'district.bunker'),'chapter.wait')
+  return interact(walk(chooseEvent(signal,'hook.open_settlement'),0,-52))
+}

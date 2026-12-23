@@ -25,7 +25,7 @@ pnpm dev
 - `src/domain/district-collision.ts` 提供 `getMapBounds(mode)` 和 `resolvePlayerPosition`。城区使用楼层与建筑碰撞，三个外围区域共用掩体碰撞及射线遮挡，移动失败时保留上一位置。
 - 地图定义道路、地块与环境物件。`WorldSnapshot` 额外投影卷门、药柜和地堡灯的状态。渲染器只读。
 - `src/domain/world-projection.ts` 接收 `GameState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。室外按阶段投影出场人物，地堡按值班时间投影岗位和伤员，其余室内按指令显示同行人，外围投影队伍和敌方预警。它只负责像素坐标到世界坐标的投影，不改变领域状态。
-- `src/content/index.ts` 是内容 ID 的公开入口，再导出 `src/domain/content-ids.ts` 的协议常量与类型。`pnpm content:check` 会校验文档清单、内容登记和领域/UI 运行时 ID，M4 覆盖 141 个流程 ID。
+- `src/content/index.ts` 是内容 ID 的公开入口，再导出 `src/domain/content-ids.ts` 的协议常量与类型。`pnpm content:check` 会校验文档清单、内容登记和领域/UI 运行时 ID，M5 覆盖 145 个流程 ID。
 - `src/storage/index.ts` 是版本化存档的公开入口，负责 envelope、主存档、备份恢复、完整字段形状校验和损坏结果；拒绝高于当前 schema 的未知版本。`src/settings/index.ts` 负责可访问性设置的读取和保存，保存失败由 UI 提示降级。
 - `src/assets/index.ts` 是角色资产的公开入口，`src/assets/manifest.ts` 负责运行时 assetId、URL 和降级状态，`pnpm assets:check` 通过公开入口核对它与公开 manifest。
 - `WorldSnapshot.mode` 区分城区与 `logistics`、`relay`、`lab`，外围路线有各自的节点、障碍和道路数据，渲染器不复用城区地块。
@@ -33,7 +33,7 @@ pnpm dev
 - `src/ui/GameScene.tsx` 是唯一运行时场景入口，负责基于 Canvas/WebGL 的 React Three Fiber 场景渲染。
 - `docs` 记录美术、机制、资产管线和后续验收标准。
 
-## 第一章 M1–M4
+## 第一章 M1–M5
 
 从标题确认新游戏，E 查看地堡维修记录。向西走到车库坡道，向北升卷门、穿过车库，在商街药店取药。原路返回包扎值守员，向南出车库，再往东回家。按 M 查看已知地点，Esc 暂停、存读档或返回标题。触屏按住方向，点 E 或场景动作。地堡可继续探索或明确休息。按天开放的安排只能领一次。
 
@@ -45,7 +45,13 @@ pnpm dev
 
 第四天 06:00 起，在环线检查站选东部物流、北侧高架通信或西侧实验区，也可以亲自走到北侧高架和西侧隔离带。紧急撤离 R 需 3 秒，受击或移动会中断，X 取消。Z 跟随、C 守点、V 让同伴撤向入口。E 切换锁定，J 或鼠标左键近战，K 或右键停步射击。1 包扎、2 强光驱犬、3 扶起倒地同伴。触屏点同行人面板和 J、K。仓库正面作战要守住卷门 32 秒，离开灯柱范围暂停开门。攻击线路会被货箱和工棚挡住。交火和守门期间暂停键仍可用，地图与账本在脱战后开放。
 
-绿灯处撤离或紧急撤回后，到地堡门前签收。回程单据会显示带回或丢失的物资。签收时可先治疗、加床或清点，早到会休息到第五天 06:00。升级前可再次出发，已取空的地标不会补货。账本的「远征」页保留最近十二张单据。选定升级后沿用已有袭扰入口。
+车间、营地、实验区交战达到满级警戒时，首批敌人退走后沿枪声追来的犬群会分批出现。追击期间可以移动、包扎或按 R 撤退。
+
+绿灯处撤离或紧急撤回后，到地堡门前签收。回程单据会显示带回或丢失的物资。签收时可先治疗、加床或清点，早到会休息到第五天 06:00。升级前可再次出发，已取空的地标不会补货。账本的「远征」页保留最近十二张单据。选定升级后在门外按 E，可以值守到第六天 18:00。已经过时的活动直接开始，不会倒拨日期。
+
+进入前院后，南侧横闩可加固，东侧是配给与伤员接应点，西侧有电闸和维护通道，北侧是内门。沿目标方位行走，在灯圈中按 E 开始操作。守门时守在闩旁或击退来敌。谈判先备货再到闩下举旗。断电后退至北门静候。转移时把担架从东送到西。移动、X 或受击中断手头操作。R 退守内门，留下损失后继续。战斗、掩体和队友指令沿用远征按键，消耗地堡库存。
+
+回门前收听至第七天 06:00。抄录频率可稍后回来决定。选择开放聚落或封闭地堡后，在前院按 M 看岗位，E 与同伴说话或听留言，北门看第一章记录。尾声可以随时回访。重开需要确认。
 
 ### 运行时约定
 
@@ -54,10 +60,13 @@ pnpm dev
 - `GameState.shelter` 保存通信、伤员、队友指令、经历、生存指标、当班累计和近七份日报。`dutyDay(s)` 以 06:00 为界。`occupancy(s)`、`patientPlace(s, i)`、`facilities(s)`、`vanStatus(s)` 和 `createWorldSnapshot(s)` 从同一世界查询床位、供电、岗位、车况和灯光。物资按阶段归 `resources`、`district.bag`、`expedition.carried/loot` 或待签收单据，日报统计不另存一套库存。日常消耗与一次性救援配给、安装及交通分开入账。
 - 调用方按 `chooseEvent(interact(s, 'care'), 'care.a')` 换药，`chooseEvent(interact(s, 'desk'), 'desk.repair')` 修车。照护、换班和救援沿用已校验的事件选择，取消不扣费。`commandCompanion(s, 'guard')` 在街区和外围固定同行者位置，重复、暂停或室内指令保留原状态。岗位移动由绝对时间计算，交谈与画面使用同一位置。人员与日程均由领域层直接返回，UI 打开账本暂停输入和模拟，关闭时清理菜单，指令交给原存档入口。
 - `chooseEvent(interact(s), 'expedition.prepare.relay')` 要求第四班起、已处理伊芙且靠近出发点。选择页按实际库存展示装载量。`payload(expedition)` 统计随身与战利品，两者合计不能超过 `capacity(vehicle)`。`commandCompanion(s, 'return')` 只改变队友命令。`fieldAction(s, 'escape')` 启动全队撤退，`fieldAction(s, 'cancel')` 中止。`attack(s, 'ranged')` 验证移动、射程、冷却、携带弹药与视线，无效时保留库存并返回相应提示。`stepSimulation` 负责倒地、施救、蓄力、追击与撤回。所有计时用统一游戏时钟，暂停不计时。UI 不维护战利品副本或额外计时器。
+- v6 由 `GameState.finale` 保存袭扰倒计时、门损、伤势、耗弹用药、停电截止、结算和回访。`chooseEvent(interact(s), 'chapter.wait')` 在地堡门前推进至当前值守窗口。`chooseEvent(s, 'raid.hide')` 进入实时前院，靠近电闸 `interact(s, 'station')` 开始操作，`fieldAction(s, 'cancel')` 取消本步。`stepSimulation` 统一推进移动以外的耗时和伤害。`WorldSnapshot.yard` 在前院之外为空，场内从同一状态投影门、任务点、担架、照明和回访人员。`chapterReport(s)` 读取结局事实，事件重复或位置不符不会再次结算。领域只返回状态和日志，UI 负责输入、保存提示与重开确认。
+- `readSlot('primary')` 通过 `migrateFinale` 在内存中迁移旧档，`tools/fixtures/save-v5.json` 来自 da71fa9 的物流签收、升级净水站后门外存档。袭扰前的旧菜单重新核算日期。已结算的旧档维持原损益和旧观望结局，不补算现场明细。v6 拒绝错误阶段、越界计时器、错误队伍、异地操作及冲突结局。前院战斗只能写 `interrupt`。`saveGame(s, Date.now(), 'archiveOpen')` 只接受开放通关状态，封闭对应 `archiveClosed`。同类型新种子替换最近档前先保留原文，`pastEndings()` 返回可交给 `readSlot` 的往期只读槽。空间不足或迁移失败会提示并保留旧档。归档和自动档分开写入，同源存储的容量限制仍适用。
+- `GameState.field.breach` 由当前地点区分仓库卷门与满级警戒追击。`validBreach(s, node, left)` 为存档校验剩余秒数。仓库计时上限 32，车间、营地、实验区有追击标记才允许 30 秒倒计时。`field.remaining` 保留撤退时剩余秒数和敌队。安静清场不调用追击，追兵退散后结算一次。
 - v5 保存 `GameState.field` 的已清点地点、掩体损坏、未清完的敌队、卷门倒计时、行动和远征单据。`WorldSnapshot.foes` 给出敌人、预警瞄点与弱点，`cover` 与移动和视线共用。失败后 `retreatAfterDefeat` 仅在失能时接受，丢失携带物，返回后 `chooseEvent(interact(s), 'return1.store_resources')` 仅签收一次。v4 用 `tools/fixtures/save-v4.json` 复验战斗档，原版已回城者保留旧入库结果。早期 v4 账本若整套缺少四项一次性支出，保留库存并标记历史明细缺失。局部缺列、无效地标、超重或重复结算状态拒读，旧档失败保持写保护。
 - v4 在 `src/storage/index.ts` 校验互斥决定、伤员、当班记录、同伴及可用选项。读取 `tools/fixtures/save-v3.json` 可复现 74cfa0c 首日已接纳路线。v1–v3 只读迁移，保留已付资源和已结算决定，旧的未提交救援、出发等菜单回到场景重新交互。已接纳者不再接应，按第四天开放规则继续。旧记录没有的日报从下次交班生成。
 - UI 经 `src/storage/index.ts` 调用 `saveGame(state, Date.now(), 'slot1', confirmed)`，按返回的 `ok` 和 `message` 显示结果。`readSlot('slot1')` 精确读取，`loadGame()` 读自动或上一备份，`continueGame()` 优先较新的中断。成功返回来源、时间、迁移标志和状态，失败返回原因，不改写。写入只使用同源 localStorage。旧版按地图 ID 补齐，旧坐标被墙占用时移到地堡门前。v2 校验两区、时钟和角色，迁移失败和未知版本受写保护。`tools/fixtures/save-v1.json` 来自 631d77c 的新游戏，`save-v2.json` 由 512c7fe 生成。v3 保留两区旧建筑、库存、探索和日报基线。旧档若正在灾难夜，从停电开始救援。已经渡过当夜的档案标记已封门，历史损失记零，不补扣。无效楼层、越序折返、错误搜索截止或错配容器拒绝读取。
-- 自动档只在安全变更后轮换上一有效备份。过区同步完成，先写独立中断，再写结算后的安全点。搜索中、灾难夜未封门、战斗、失能、隐藏、刷新与返回标题用 `interrupt`，不会轮换主档。中断恢复暂停，继续后不补算离线时间。手动槽仅在确认后覆盖，开放、封闭、观望各保留最近一次总结。新游戏重新生成世界种子。UI 卸载时释放输入、页面事件和动画帧。
+- 自动档只在安全变更后轮换上一有效备份。过区同步完成，先写独立中断，再写结算后的安全点。搜索中、灾难夜未封门、战斗、失能、隐藏、刷新与返回标题用 `interrupt`，不会轮换主档。中断恢复暂停，继续后不补算离线时间。手动槽仅在确认后覆盖，通关档由读档菜单单独列出。新游戏重新生成世界种子。UI 卸载时释放输入、页面事件和动画帧。
 - `src/assets/index.ts` 仍以清单根路径登记资产，模型加载器在运行时拼接 Vite base。生产包使用系统字体，构建生成 `precache.js`。首次联网完成安装后，Service Worker 从本应用作用域缓存加载页面、JS、CSS、图标和主角低模。开发服不注册该 Worker。
 
 ### 本地验证
@@ -72,3 +81,10 @@ M1_REPORT="$HOME/Last-Light-1.0-evidence/local/browser" node tools/test-m1-brows
 ```
 
 测试脚本仅在回环地址上提供本次产物，使用独立 Chrome 上下文。按需设 `M1_ROUTE=street` 或 `M1_ROUTE=original` 只跑其中一条路线。用 `M1_ROUTE=district` 运行 M2，追加 `DISTRICT_CASE=lean`、`prepared` 或 `touch` 可单跑。用 `M1_ROUTE=shelter` 从新游戏分别走四种救援决定，`DISTRICT_CASE=accept`、`refuse`、`aid` 或 `outside` 可单跑。`M3_TOUCH=1 DISTRICT_CASE=accept` 用模拟触屏重跑接纳线。`M1_ROUTE=field` 运行 M4 的接纳和拒绝两条远征路线，可追加 `DISTRICT_CASE=accept` 或 `refuse`。`M3_TOUCH=1 DISTRICT_CASE=accept` 走触控房车物流线。实测、限制和后续范围见 [第一章进度](docs/last-light-1.0-progress.md)。
+
+M5 从新游戏实走两条独立路线，复用上面的隔离生产构建。单独设置 `M1_ROUTE=field M5_PLAN=pair` 可在同一 Chrome 上下文连走两个周目，第二次重开后复读第一周目。可把 `defend` 换为 `move_wounded` 并加 `M3_TOUCH=1` 做触控转移，把 `hide` 换为 `negotiate` 做谈判。`M5_PATROL=1` 配合 `M1_ROUTE=field DISTRICT_CASE=accept` 独立测试车间、营地与样本库的正面战斗，通过游戏内第二个手动槽回到同一个检查站。
+
+```sh
+M1_REPORT="$HOME/Last-Light-1.0-evidence/local/open" M1_ROUTE=field DISTRICT_CASE=accept M5_PLAN=defend node tools/test-m1-browser.mjs
+M1_REPORT="$HOME/Last-Light-1.0-evidence/local/closed" M1_ROUTE=field DISTRICT_CASE=refuse M5_PLAN=hide node tools/test-m1-browser.mjs
+```

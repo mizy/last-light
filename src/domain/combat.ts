@@ -1,9 +1,10 @@
 import type { ActorState, EnemyState, GameState } from './game-state'
 import type { Vec2 } from './types'
 import { blocksRay, fieldCover, roll, routes } from './field-map'
+import { door, yardCover } from './courtyard'
 import { resolvePlayerPosition } from './district-collision'
 
-export const tasks = {heal:'包扎',revive:'扶起队友',assist:'队友急救',escape:'紧急撤离',repair:'重接线路',scan:'提取记录',salvage:'搜索备用箱',trail:'核查追踪器'}
+export const tasks = {station:'前院操作',heal:'包扎',revive:'扶起队友',assist:'队友急救',escape:'紧急撤离',repair:'重接线路',scan:'提取记录',salvage:'搜索备用箱',trail:'核查追踪器'}
 export type Task = keyof typeof tasks
 export const newCombat = {
   task:null as null | {id:Task; left:number}, noise:0, decay:0, cooldown:0, support:0, moving:0,
@@ -11,7 +12,7 @@ export const newCombat = {
 }
 const dist=(a:Vec2,b:Vec2)=>Math.hypot(a.x-b.x,a.y-b.y)
 const reduce=(time:number,dt:number)=>Math.max(0,time-dt)
-const cover=(s:GameState)=>s.mode==='district'?[]:fieldCover(s.mode,s.worldSeed,s.field.broken)
+const cover=(s:GameState)=>s.mode==='district'?s.finale.live?yardCover:[]:fieldCover(s.mode,s.worldSeed,s.field.broken)
 const clear=(s:GameState,a:Vec2,b:Vec2)=>!cover(s).some(c=>blocksRay(a,b,c))
 export function note(s:GameState,text:string,kind:GameState['eventLog'][number]['kind']='info'):GameState {
   return {...s,eventLog:[{id:`${s.step}-${s.eventLog.length}`,text,time:s.clock.absoluteMinutes,kind},...s.eventLog].slice(0,80)}
@@ -46,15 +47,33 @@ export function encounter(s:GameState,kind:EnemyState['kind']):GameState {
     '前方有动静。利用蓝灰货箱挡住攻击，脱离火线后按 R 撤回。','warning')
 }
 
+const supplies=(s:GameState)=>s.expedition?.carried??s.resources
+function spend(s:GameState,key:'medicine'|'ammunition'|'fuel'):GameState {
+  const stock=supplies(s)
+  const next={...stock,[key]:stock[key]-1}
+  if(s.expedition) return {...s,expedition:{...s.expedition,carried:next}}
+  const finale={...s.finale,shots:s.finale.shots+Number(key==='ammunition'),medicine:s.finale.medicine+Number(key==='medicine')}
+  return {...s,finale,resources:next,district:{...s.district,medicineUsed:s.district.medicineUsed+Number(key==='medicine')}}
+}
+
+export function completeAid(s:GameState,id:'heal'|'revive'|'assist'):GameState {
+  const revive=id==='revive'
+  if(supplies(s).medicine<1 || (revive && !s.field.companionDown) || (id==='assist'&&!s.field.down)) return s
+  const healed=revive?s.party[0]:s.player
+  const actor={...healed,health:id==='heal'?Math.min(healed.maxHealth,healed.health+35):25}
+  return note({...spend(s,'medicine'),field:{...s.field,...(revive?{companionDown:0}:{down:0})},
+    ...(revive?{party:[actor],characters:s.characters.map(c=>c.id===actor.id?actor:c)}:{player:actor})},actor.name+'恢复行动 · 药品 −1','success')
+}
+
 export function fieldAction(s:GameState,id:'heal'|'revive'|'escape'|'light'|'cancel'):GameState {
-  if(!s.expedition || s.paused || s.currentEvent || !s.player.alive || !s.player.health) return s
+  if((!s.expedition && !s.finale.live) || s.paused || s.currentEvent || !s.player.alive || !s.player.health) return s
   if(id==='cancel') return s.field.task?note({...s,field:{...s.field,task:null}},'已中止，未扣物资。'):s
   if(s.field.task) return s
-  const {carried}=s.expedition
+  const carried=supplies(s)
   if(id==='light') {
     if(!s.enemies.some(e=>e.kind==='灰壳犬') || s.field.flash) return s
     if(carried.fuel<1) return note(s,'没有随身燃料。','warning')
-    return note(withNoise({...s,field:{...s.field,flash:4},expedition:{...s.expedition,carried:{...carried,fuel:carried.fuel-1}}},1),'强光逼退犬群 4 秒。')
+    return note(withNoise({...spend(s,'fuel'),field:{...s.field,flash:4}},1),'强光逼退犬群 4 秒。')
   }
   if(id==='revive' && (!s.field.companionDown || dist(s.player.position,s.party[0].position)>56)) return note(s,'靠近倒地队友才能扶起。')
   if(id==='heal' && s.player.health>=s.player.maxHealth) return note(s,'生命已满。')
@@ -62,26 +81,38 @@ export function fieldAction(s:GameState,id:'heal'|'revive'|'escape'|'light'|'can
   return note({...s,field:{...s.field,task:{id,left:id==='heal'?4:3}}},tasks[id]+'中 · 移动、受击或取消会中断。')
 }
 
-function travel(s:GameState,from:Vec2,to:Vec2,units:number,detour=true):Vec2 {
-  let goal=to
-  const obstacle=detour && cover(s).find(c=>blocksRay(from,to,c,14))
-  if(obstacle) {
-    const {x,y,width:w,height:h}=obstacle
-    const corners=[x-19,x+w+19].flatMap(x=>[y-19,y+h+19].map(y=>({x,y})))
-    // Measure the entire detour, including a second corner if the goal is
-    // behind the opposite wall. Scoring a diagonal through the wall can
-    // repeatedly send an actor back to the corner it just left.
-    const visible=(a:Vec2,b:Vec2)=>!blocksRay(a,b,obstacle,14)
-    const exits=corners.filter(c=>visible(c,to))
-    let shortest=Infinity
-    for (const corner of corners) {
-      if (dist(from,corner)<1 || !visible(from,corner)) continue
-      const remaining=visible(corner,to) ? dist(corner,to) :
-        Math.min(...exits.filter(c=>visible(corner,c)).map(c=>dist(corner,c)+dist(c,to)))
-      const length=dist(from,corner)+remaining
-      if (length<shortest) { shortest=length;goal=corner }
+// Find the first visible waypoint on a shortest path. A shed and a nearby crate
+// can form one wall, so each segment needs clearance from both objects.
+function waypoint(s:GameState,from:Vec2,to:Vec2) {
+  const walls=cover(s)
+  const visible=(a:Vec2,b:Vec2)=>!walls.some(c=>blocksRay(a,b,c,13.99))
+  if(visible(from,to)) return to
+  const corners=walls.flatMap(({x,y,width,height})=>
+    [x-18,x+width+18].flatMap(x=>[y-18,y+height+18].map(y=>({x,y}))))
+    .filter(p=>dist(p,from)>1 && visible(p,p))
+  const pending=corners.map(point=>({
+    point,first:point,cost:visible(from,point)?dist(from,point):Infinity,estimate:dist(point,to),
+  }))
+  while(pending.length) {
+    let best=0
+    for(let i=1;i<pending.length;i++)
+      if(pending[i].cost+pending[i].estimate<pending[best].cost+pending[best].estimate) best=i
+    const [here]=pending.splice(best,1)
+    if(!Number.isFinite(here.cost)) break
+    if(visible(here.point,to)) return here.first
+    for(const other of pending) {
+      const cost=here.cost+dist(here.point,other.point)
+      if(cost<other.cost && visible(here.point,other.point)) {
+        other.cost=cost
+        other.first=here.first
+      }
     }
   }
+  return to
+}
+
+function travel(s:GameState,from:Vec2,to:Vec2,units:number,detour=true):Vec2 {
+  const goal=detour?waypoint(s,from,to):to
   const scale=Math.min(1,units/(dist(from,goal)||1))
   return resolvePlayerPosition({...s,player:{...s.player,position:from}},{x:from.x+(goal.x-from.x)*scale,y:from.y+(goal.y-from.y)*scale},14)
 }
@@ -100,10 +131,7 @@ function strike(s:GameState,actor:ActorState,target:EnemyState,ranged:boolean,da
   let next:GameState={...s,enemies:rout?[]:s.enemies.flatMap(e=>e!==target?[e]:!health||flee?[]:
     [{...e,health,position,hit:.25,alert:100,weak:weak&&!e.weak?3:e.weak}]),
     field:{...s.field,target:target.position,muzzle:ranged ? .2 : 0}}
-  if(ranged && next.expedition) {
-    const c=next.expedition.carried
-    next=withNoise({...next,expedition:{...next.expedition,carried:{...c,ammunition:c.ammunition-1}}},2)
-  }
+  if(ranged) next=withNoise(spend(next,'ammunition'),2)
   return note(next,`${actor.name}命中${target.name} −${hit}${rout?' · 敌队溃散':flee?' · 逃走':!health?' · 倒下':weak?' · 破甲':''}`,'success')
 }
 function nearest(s:GameState,a:ActorState,reach:number) {
@@ -111,9 +139,9 @@ function nearest(s:GameState,a:ActorState,reach:number) {
     .sort((x,y)=>Number(y.id===s.selectedTargetId)-Number(x.id===s.selectedTargetId)||dist(x.position,a.position)-dist(y.position,a.position))[0]
 }
 export function fieldAttack(s:GameState,ranged:boolean):GameState {
-  if(!s.expedition||s.paused||s.currentEvent||!s.player.health||s.field.task||s.field.cooldown) return s
+  if((!s.expedition&&!s.finale.live)||s.paused||s.currentEvent||!s.player.health||s.field.task||s.field.cooldown) return s
   if(ranged && s.field.moving) return note(s,'停步后再开枪。')
-  if(ranged && s.expedition.carried.ammunition<1) return note(s,'随身弹药已用完。','warning')
+  if(ranged && supplies(s).ammunition<1) return note(s,'随身弹药已用完。','warning')
   if(!ranged && s.player.stamina<20) return note(s,'体力不足 20。','warning')
   const target=nearest(s,s.player,ranged?256:48)
   if(!target) return note(s,'目标在掩体后或超出攻击距离。')
@@ -122,13 +150,13 @@ export function fieldAttack(s:GameState,ranged:boolean):GameState {
 
 function support(s:GameState,dt:number):GameState {
   const buddy=s.party[0]
-  if(!buddy?.health || s.mode==='district') return s
+  if(!buddy?.health || (!s.expedition && !s.finale.live)) return s
   const sela=buddy.id==='sela',order=s.shelter.order
   const pinned=order==='guard',back=order==='return'
-  const rescue=s.field.down>0 && s.expedition!.carried.medicine>=1 && !back
+  const rescue=s.field.down>0 && supplies(s).medicine>=1 && !back
   const target=nearest(s,buddy,256)
   const intercept=sela && target && dist(target.position,s.player.position)<92
-  const destination=back?routes[s.mode][0].position:rescue?s.player.position:
+  const destination=back?(s.mode==='district'?door:routes[s.mode][0].position):rescue?s.player.position:
     intercept?target.position:{x:s.player.position.x-30,y:s.player.position.y+20}
   const moving=(!pinned||rescue) && dist(buddy.position,destination)>(intercept?24:12)
   const member={...buddy,position:moving?travel(s,buddy.position,destination,(sela?95:90)*dt):buddy.position}
@@ -137,7 +165,7 @@ function support(s:GameState,dt:number):GameState {
     return note({...next,field:{...s.field,task:{id:'assist',left:3}}},buddy.name+'正在施救。')
   if(back||!target||s.field.support||s.field.task?.id==='assist') return next
   const ranged=dist(member.position,target.position)>48
-  if(ranged && (moving || !s.expedition!.carried.ammunition || (sela && s.player.health>30))) return next
+  if(ranged && (moving || !supplies(s).ammunition || (sela && s.player.health>30))) return next
   return strike({...next,field:{...s.field,support:sela ? .9 : 1.1}},member,target,ranged,sela?(ranged?18:22):(ranged?20:12))
 }
 

@@ -28,8 +28,17 @@ export async function runFieldRoute({page,route,x,y,action,photo,auto,click,read
     const s=await auto()
     assert.equal(s.phase,'raid')
     assert.deepEqual((await reload('sealed')).bunkerUpgrades,s.bunkerUpgrades)
+    if(process.env.M5_PLAN) {
+      const {finishChapter}=await import('./test-m5-browser.mjs')
+      return finishChapter({page,route,x,y,action,photo,auto,click,read,record,json,reload,touch})
+    }
     await action('开门','f');await y(180);await photo('upgraded')
     return {receipts:s.field.receipts,flags:s.flags,upgrades:s.bunkerUpgrades,inventory:s.resources}
+  }
+  if(process.env.M5_PATROL==='1') {
+    assert(route==='accept' && !touch)
+    const {checkEncounters}=await import('./test-m5-browser.mjs')
+    return checkEncounters({page,click,x,y,select,enter,photo,auto,read,json,record})
   }
   if(route==='refuse') {
     await x(835)
@@ -121,6 +130,7 @@ export async function runFieldRoute({page,route,x,y,action,photo,auto,click,read
   assert.deepEqual(restored.field.receipts,before.field.receipts)
   const paid=await sign('logistics')
   assert.equal(paid.resources.materials,before.resources.materials+before.field.receipts[0].cargo.materials)
+  if(process.env.M5_PLAN) return end(paid.resources.materials>=10?/升级防爆门/:/升级净水站/)
   if(touch) return end(/升级净水站/)
   await y(820);await x(203);await y(590)
   await select('西侧隔离带',/徒步取证/)

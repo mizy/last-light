@@ -1,3 +1,5 @@
+import { inYard, posts, station, yardCover } from './courtyard'
+import { CREW, crewName } from './shelter'
 import { fieldCover } from './field-map'
 import { canDepart } from './shelter'
 import type { GameState } from './game-state'
@@ -23,7 +25,22 @@ export function projectRoomPoint(point: Vec2, height = 0): WorldPoint {
   return [(point.x - 200) * WORLD_SCALE, height, (point.y - 180) * WORLD_SCALE]
 }
 
+function courtyard(s:GameState) {
+  const a=s.finale
+  return {
+    open:!!s.flags.settlementEntryOpen, closed:!!s.flags.settlementEntryClosed,
+    newNeighbours:!!s.flags.newNeighbours, evacuated:!!s.flags.evacuated,
+    dark:a.outageUntil>s.clock.absoluteMinutes, damage:a.damage, gate:a.gate, live:a.live,
+    target:a.live?station(s):null,
+    rescue:a.plan==='raid.move_wounded',
+    escort:a.live && a.plan==='raid.move_wounded' && a.stage===1,
+    injured:s.flags.eveRefused?'哨兵':'周岚与陈川',
+    crew:CREW.map(id=>({id,name:crewName(s,id),point:posts[id],visited:a.reviews.includes(id),
+      present:s.characters.some(c=>c.id===id&&c.joined)}))
+  }
+}
 export type WorldSnapshot = {
+  readonly yard:ReturnType<typeof courtyard>|null
   readonly gateways:boolean
   readonly upgrades:GameState['bunkerUpgrades']
   readonly cover:ReturnType<typeof fieldCover>
@@ -56,7 +73,8 @@ export function createWorldSnapshot(state: GameState): WorldSnapshot {
   const interactions = getNearbyInteractions(state)
   const interactionIds = new Set(interactions.map(item => item.id))
   const { room, taken, searched, night } = state.district
-  const actors = state.mode !== 'district' ? state.party : state.characters.filter(c => {
+  const yard=inYard(state)?courtyard(state):null
+  const actors = yard || state.mode !== 'district' ? state.party : state.characters.filter(c => {
     if (!personVisible(state,c.id)) return false
     return (state.phase !== 'preparation' && state.phase !== 'disaster') ||
       !['eve','lin_zhixia','xu_xingyao','raider_scout'].includes(c.id)
@@ -64,11 +82,11 @@ export function createWorldSnapshot(state: GameState): WorldSnapshot {
   const project = (p: Vec2) => room ? projectRoomPoint(p,.09) : projectMapPoint(p,state.mode,.09)
   const ward=atWard(state)
   const f=facilities(state)
-  const showPatients=state.mode==='district' && !state.flags.eveRefused && (state.flags.eveAccepted?ward:!room)
+  const showPatients=state.mode==='district' && !state.flags.eveRefused && (state.flags.evacuated?room==='passage':state.flags.eveAccepted?ward:!room)
   return {
-    gateways:!!canDepart(state),upgrades:state.bunkerUpgrades,combat:state.field,
-    cover:state.mode==='district'?[]:fieldCover(state.mode,state.worldSeed,state.field.broken),
-    night:state.clock.minuteOfDay>=1200 || state.clock.minuteOfDay<360,
+    yard,gateways:!!canDepart(state),upgrades:state.bunkerUpgrades,combat:state.field,
+    cover:yard?yardCover:state.mode==='district'?[]:fieldCover(state.mode,state.worldSeed,state.field.broken),
+    night:!!yard?.live || state.clock.minuteOfDay>=1200 || state.clock.minuteOfDay<360,
     target:state.selectedTargetId,destination:state.expedition?.currentNode,foes:state.enemies,
     van:vanStatus(state),ward,clinic:f.medical,waterOn:f.pump,
     patients:showPatients?state.shelter.patients.map((p,i)=>({name:patientNames[i],injury:p.injury,place:patientPlace(state,i),
@@ -78,8 +96,8 @@ export function createWorldSnapshot(state: GameState): WorldSnapshot {
     cabinet: isSite(room) && taken.includes(room) ? 'empty' : isSite(room) && searched.includes(room) ? 'open' : 'closed',
     porterHome: !!state.flags.porterHome,
     player: { id: state.player.id, point: project(state.player.position), health: state.player.health, stamina: state.player.stamina },
-    buildings: room ? [] : state.buildings.map(building => ({ id: building.id, name: building.name, kind: building.kind, point: projectMapPoint(building.position, state.mode), open: building.open, looted: building.looted, repaired: building.repaired, highlighted: interactionIds.has(building.id) })),
-    actors: [...actors,...(state.expedition?[]:state.enemies)].filter(actor => actor.active && actor.alive && actor.id !== 'player').map(actor => ({ id: actor.id, name: actor.name, role: actor.role, point: project(ward ? dutyPosition(state,actor.id) : actor.position), health: actor.health, player: false })),
+    buildings: room || yard ? [] : state.buildings.map(building => ({ id: building.id, name: building.name, kind: building.kind, point: projectMapPoint(building.position, state.mode), open: building.open, looted: building.looted, repaired: building.repaired, highlighted: interactionIds.has(building.id) })),
+    actors: [...actors,...(state.expedition||yard?[]:state.enemies)].filter(actor => actor.active && actor.alive && actor.id !== 'player').map(actor => ({ id: actor.id, name: actor.name, role: actor.role, point: project(ward ? dutyPosition(state,actor.id) : actor.position), health: actor.health, player: false })),
     interactions,
   }
 }

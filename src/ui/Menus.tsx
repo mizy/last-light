@@ -7,7 +7,7 @@ export function SettingsPanel({ settings, onChange, onClose }: { settings: GameS
 export function EventPanel({ state, onChoose }: { state: GameState; onChoose: (choiceId: ChoiceId) => void }) {
   const event = state.currentEvent
   if (!event) return null
-  return <div className="event-backdrop"><section className="event-panel" role="dialog" aria-modal="true" aria-labelledby="event-title"><span className="hud-kicker">事件 · {event.speaker ?? '城区记录'}　{weather(state)}</span><h2 id="event-title">{event.title}</h2><p>{event.body}</p><div className="event-choices">{event.choices.map(choice => <button key={choice.id} disabled={choice.disabled} onClick={() => onChoose(choice.id)}><strong>{choice.label}</strong><small>{choice.detail}</small></button>)}</div></section></div>
+  return <div className="event-backdrop"><section className="event-panel" role="dialog" aria-modal="true" aria-labelledby="event-title"><span className="hud-kicker">事件 · {event.speaker ?? '城区记录'}　{weather(state)}</span><h2 id="event-title">{event.title}</h2>{event.id==='slice.summary'?<div className="chapter-lines">{event.body.split('\n').map((line,i)=><div key={i}>{line}</div>)}</div>:<p>{event.body}</p>}<div className="event-choices">{event.choices.map(choice => <button key={choice.id} disabled={choice.disabled} onClick={() => onChoose(choice.id)}><strong>{choice.label}</strong><small>{choice.detail}</small></button>)}</div></section></div>
 }
 
 export function DefeatPanel({ district, onLoad, onRetreat }: { district:boolean; onLoad: () => void; onRetreat: () => void }) {
