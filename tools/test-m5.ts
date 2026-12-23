@@ -5,7 +5,7 @@ import {
   facilities, fieldAction, interact, isUnsafe, movePlayer, patientPlace, posts, resetGame,
   resumeFromPause, station, stepSimulation, togglePause, validFinale, type GameState, type Plan,
 } from '../src/domain'
-import { archiveEnding, SAVE_KEY, readSlot, saveGame, pastEndings, continueGame, type ReadSlot } from '../src/storage'
+import { archiveEnding, INTERRUPT_KEY, SAVE_KEY, readSlot, saveGame, pastEndings, continueGame, type ReadSlot } from '../src/storage'
 
 const db=new Map<string,string>()
 let blocked=''
@@ -291,3 +291,24 @@ for(const protectedRaw of [JSON.stringify({schemaVersion:99}),JSON.stringify(bro
   assert.deepEqual(read('archiveOpen'),open)
 }
 console.log('Review 2 · damaged latest, previous seed, alternate collision, quota, retry, future and failed migration protection OK')
+
+// The UI needs both the fallback location and the outcome of the independent archive write.
+db.clear()
+assert(saveGame(open,530).ok)
+db.set(INTERRUPT_KEY,'{truncated')
+db.set(named,'{broken')
+const originals=[...db]
+const endingFallback=continueGame()
+assert(endingFallback.ok && endingFallback.source==='primary' && endingFallback.state.flags.completed)
+assert.match(endingFallback.message,/中断快照损坏.*回退至.*第一章尾声/)
+full=true
+const failedCopy=archiveEnding(endingFallback.state,531)
+assert(!failedCopy.ok && failedCopy.code==='quota')
+assert.deepEqual([...db],originals)
+full=false
+const copied=archiveEnding(endingFallback.state,532)
+assert(copied.ok && copied.pastEnding==='archiveOpen.532')
+assert.deepEqual(read(copied.pastEnding),open)
+assert.deepEqual(archiveEnding(endingFallback.state,533),copied)
+for(const [key,value] of originals) assert.equal(db.get(key),value)
+console.log('Review 3 · interrupted ending fallback, quota and idempotent history copy OK')

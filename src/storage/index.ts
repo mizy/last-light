@@ -393,7 +393,7 @@ function parse(raw: string | null, source: ReadSlot, intent:'read'|'write'='read
     const upgraded={...state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION}
     const loaded=refresh ? upgraded : !legacy ? state : migrateFinale(version===5 ? upgraded : migrateField(version===4 ? migrateLedger(upgraded) :
       migrateShelter(version===3 ? upgraded : migrateLegacy(state))))
-    const world=version===6 && intent==='read' ? migrateCampEvent(loaded) : loaded
+    const world=intent==='read' ? migrateCampEvent(loaded) : loaded
     if (!validWorld(world)) return invalid
     if (source.startsWith('archive') && (!world.flags.completed ||
         source.startsWith('archiveOpen')!==!!world.flags.settlementEntryOpen ||

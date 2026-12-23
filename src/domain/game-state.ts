@@ -788,7 +788,7 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
   return next
 }
 
-// Early v6 camp menus only checked Sela's identity and health. Patch just that
+// M4 (v5) and early v6 camp menus only checked Sela's identity and health. Patch just that
 // choice so the normal validator still sees every other saved ID and constraint.
 export function migrateCampEvent(s:GameState):GameState {
   const menu=s.currentEvent

@@ -39,12 +39,12 @@ export function GameScene() {
   const [menu, setMenu] = useState<Menu>(null)
   const [status, setStatus] = useState('')
   const [archiveError,setArchiveError]=useState('')
-  const keepEnding=(s:GameState,confirmation?:string)=>{
+  const keepEnding=(s:GameState, {loadMessage,confirmation}:{loadMessage?:string;confirmation?:string}={})=>{
     const result=archiveEnding(s)
     setArchiveError(result.ok?'':result.message)
-    if(!result.ok) setStatus('通关档写入失败。可在暂停菜单重试。'+result.message)
-    else if(result.pastEnding) setStatus(historyHint)
-    else if(confirmation) setStatus(confirmation)
+    const notice=!result.ok ? '通关档写入失败。可在暂停菜单重试。'+result.message
+      : result.pastEnding ? historyHint : confirmation
+    if(loadMessage || notice) setStatus([loadMessage,notice].filter(Boolean).join(' · '))
     return result.ok
   }
   const [settings, setSettings] = useState(loadSettings)
@@ -102,9 +102,11 @@ export function GameScene() {
     publish(result.state)
     setPlaying(true)
     setMenu(null)
-    setStatus(result.message)
-    setArchiveError('')
-    if(result.state.flags.completed) keepEnding(result.state)
+    if(result.state.flags.completed) keepEnding(result.state,{loadMessage:result.message})
+    else {
+      setStatus(result.message)
+      setArchiveError('')
+    }
   }
   const toTitle = () => {
     const current = latest.current
@@ -132,7 +134,7 @@ export function GameScene() {
       if (transfer) write(next, 'interrupt')
       const saved = write(next, 'primary')
       if (next.flags.completed && !before.flags.completed)
-        keepEnding(next,saved?'已保留通关档案与安全点':undefined)
+        keepEnding(next,{confirmation:saved?'已保留通关档案与安全点':undefined})
     }
   }
   const pause = () => publish(setPausedBy(latest.current, 'manual'))
@@ -344,7 +346,7 @@ export function GameScene() {
           <button className="primary" onClick={resume}>继续游戏</button>
           {state.flags.completed && archiveError && <>
             <p role="alert">通关档待保存。{archiveError}</p>
-            <button onClick={()=>keepEnding(latest.current,'已保留通关档案')}>重试归档</button>
+            <button onClick={()=>keepEnding(latest.current,{confirmation:'已保留通关档案'})}>重试归档</button>
           </>}
           <button disabled={isUnsafe(state)} onClick={() => setMenu('save')}>{isUnsafe(state) ? state.enemies.length ? '战斗中仅保留中断快照' : '仅保留中断快照' : '保存游戏'}</button>
           <button onClick={openLoad}>读档</button>

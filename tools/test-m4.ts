@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync, writeFileSync } from 'node:fs'
 import {
-  SAVE_SCHEMA_VERSION, attack, capacity, chooseEvent, commandCompanion, createWorldSnapshot, fieldAction, fieldCover,
+  CONTENT_VERSION, SAVE_SCHEMA_VERSION, attack, capacity, chooseEvent, commandCompanion, createWorldSnapshot, fieldAction, fieldCover,
   interact, isUnsafe, movePlayer, payload, resetGame, resumeFromPause, retreatAfterDefeat,
   stepSimulation, togglePause, weight, type ChoiceId, type GameState,
 } from '../src/domain'
@@ -137,42 +137,56 @@ for(const invalid of [
 }
 console.log('Review · camp presence, follow, guard, return, fallen and stale submission OK')
 
-// 9ebf2c7 Chrome, V before the camp, then reload with the menu open.
+// Chrome on da71fa9 and 9ebf2c7, V before the camp, then reload with the menu open.
 db.clear()
-const priorCamp=readFileSync('tools/fixtures/save-v6-camp.json','utf8')
-const prior=JSON.parse(priorCamp)
-assert(possible(prior.state) && prior.state.shelter.order==='return')
-db.set(INTERRUPT_KEY,priorCamp)
-const only=continueGame()
-assert(only.ok && only.migrated && only.source==='interrupt' && only.state.paused)
-assert(!possible(only.state))
-assert.deepEqual({...only.state,currentEvent:prior.state.currentEvent},prior.state)
-assert.equal(db.get(INTERRUPT_KEY),priorCamp)
-const current=resumeFromPause(only.state)
-assert.equal(chooseEvent(current,intimidate),current)
-assert.equal(chooseEvent(current,'region.logistics.raider_camp.stealth').expedition?.currentNode,'region.logistics.parking')
-assert(!saveGame(prior.state,321,'interrupt').ok)
-assert.equal(db.get(INTERRUPT_KEY),priorCamp)
-assert(saveGame(current,322,'interrupt').ok)
-const campReload=continueGame()
-assert(campReload.ok && !campReload.migrated)
-assert.deepEqual(campReload.state,only.state)
-for(const change of [
-  (s:GameState)=>{s.currentEvent!.choices[0].id='upgrade.medical'},
-  (s:GameState)=>{s.currentEvent!.choices[2].id='upgrade.medical'},
-  (s:GameState)=>{s.currentEvent!.choices[1].disabled=true},
-  (s:GameState)=>{s.player.position={x:500,y:700}},
-  (s:GameState)=>{s.expedition!.loot.food=-1},
-]){
-  const bad=JSON.parse(priorCamp)
-  change(bad.state)
-  const raw=JSON.stringify(bad)
-  db.set(INTERRUPT_KEY,raw)
-  assert(!continueGame().ok)
-  assert.equal(db.get(INTERRUPT_KEY),raw)
+for(const version of [5,6]){
+  const priorCamp=readFileSync(`tools/fixtures/save-v${version}-camp.json`,'utf8')
+  const prior=JSON.parse(priorCamp)
+  assert.equal(prior.schemaVersion,version)
+  assert(possible(prior.state) && prior.state.shelter.order==='return')
+  db.set(INTERRUPT_KEY,priorCamp)
+  const only=continueGame()
+  assert(only.ok && only.migrated && only.source==='interrupt' && only.state.paused)
+  assert.match(only.message,/已按塞拉当前状态更新营地选项/)
+  assert.equal(only.state.schemaVersion,SAVE_SCHEMA_VERSION)
+  assert(!possible(only.state))
+  const stale={...only.state,currentEvent:prior.state.currentEvent}
+  assert.deepEqual(stale,version===5
+    ? {...prior.state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION,finale:resetGame().finale}
+    : prior.state)
+  assert.equal(db.get(INTERRUPT_KEY),priorCamp)
+  const current=resumeFromPause(only.state)
+  assert.equal(chooseEvent(current,intimidate),current)
+  assert.equal(chooseEvent(current,'region.logistics.raider_camp.stealth').expedition?.currentNode,'region.logistics.parking')
+  assert(!saveGame(stale,321,'interrupt').ok)
+  assert.equal(db.get(INTERRUPT_KEY),priorCamp)
+  assert(saveGame(current,322,'interrupt').ok)
+  const campReload=continueGame()
+  assert(campReload.ok && !campReload.migrated)
+  assert.deepEqual(campReload.state,only.state)
+  prior.state.currentEvent=null
+  db.set(INTERRUPT_KEY,JSON.stringify(prior))
+  const noMenu=continueGame()
+  assert(noMenu.ok && noMenu.migrated===(version===5))
+  assert.deepEqual(noMenu.state,{...only.state,currentEvent:null})
+  for(const change of [
+    (s:GameState)=>{s.currentEvent!.choices[0].id='upgrade.medical'},
+    (s:GameState)=>{s.currentEvent!.choices[2].id='upgrade.medical'},
+    (s:GameState)=>{s.currentEvent!.choices[1].disabled=true},
+    (s:GameState)=>{s.player.position={x:500,y:700}},
+    (s:GameState)=>{s.expedition!.loot.food=-1},
+  ]){
+    const bad=JSON.parse(priorCamp)
+    change(bad.state)
+    const raw=JSON.stringify(bad)
+    db.set(INTERRUPT_KEY,raw)
+    const invalid=continueGame()
+    assert(!invalid.ok && invalid.code===(version===5?'migration':'corrupt'))
+    assert.equal(db.get(INTERRUPT_KEY),raw)
+  }
+  console.log(`Review 3 · v${version} solo camp resume, strict writes, invalid menu and fresh saves OK`)
 }
 db.clear()
-console.log('Review 2 · legacy camp-only resume, unchanged expedition, strict writes, unrelated IDs and fresh saves OK')
 const quiet=choose(camp,'region.logistics.raider_camp.food')
 assert(!quiet.flags.raiderHostile)
 const driver=choose(at(quiet,1200,700),'region.logistics.parking.rescue_driver')

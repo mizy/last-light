@@ -215,6 +215,14 @@ footer span { color:var(--dim); }
 .chapter-lines div:last-child { padding-top:6px }
 .epilogue footer nav,.epilogue .touch-actions button:nth-child(n+3) {display:none}
 .epilogue footer {justify-content:flex-start}
+/* Keep recovery messages clear of the touch pad and visit prompt. */
+@media (min-height:531px) and (max-width:760px),(min-height:531px) and (pointer:coarse) {
+  .epilogue:not([hidden]) ~ .status { bottom:calc(162px + max(12px,env(safe-area-inset-bottom))); }
+  .epilogue:not([hidden]):has(.action button) ~ .status { bottom:254px; }
+}
+@media (max-height:530px) and (orientation:landscape) {
+  .epilogue:not([hidden]) ~ .status { bottom:84px; max-width:max(180px,calc(100% - 344px)); }
+}
 @media (min-width:1000px) and (pointer:fine) {
   .field .action {left:auto;right:36px;transform:none}
 }
