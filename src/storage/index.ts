@@ -1,4 +1,5 @@
 import {
+  migrateField, payload, capacity, routes, tasks, weight,
   CREW, REPLIES, ORDERS, dutyDay, migrateShelter, arrivals, validShelterEvent,
   NIGHT_STAGES, CARGO, districtMap, isSite, roomBounds, isUnsafe, startDisaster, near, desk,
   BUNKER_UPGRADE_IDS,
@@ -240,21 +241,65 @@ function validShelter(s:GameState) {
   return validShelterEvent(s)
 }
 
+function validField(s:GameState) {
+  const f=s.field,e=s.expedition
+  const nonnegative=(n:unknown)=>isFiniteNumber(n)&&n>=0
+  const region=(v:string)=>Object.hasOwnProperty.call(routes,v)
+  const enemy=(v:GameState['enemies'][number])=>isEnemyState(v) && v.health>0 && v.health<=v.maxHealth &&
+    (v.facing===undefined||isVec2(v.facing)) &&
+    (!v.aim || (isVec2(v.aim) && isBoolean(v.aimBuddy) && nonnegative(v.windup))) &&
+    [v.windup,v.weak,v.hit].every(n=>n===undefined||nonnegative(n))
+  if(!f || !Array.isArray(f.cleared) || new Set(f.cleared).size!==f.cleared.length ||
+    !f.cleared.every(id=>isOneOf(id,EXPEDITION_NODE_IDS)&&!id.endsWith('.entrance')&&!id.endsWith('.exit')) ||
+    !Array.isArray(f.broken)||!f.broken.every(isString)||!isRecord(f.remaining)||
+    !Object.entries(f.remaining).every(([mode,r])=>region(mode)&&Array.isArray(r.foes)&&r.foes.every(enemy)&&
+      nonnegative(r.breach)&&r.breach<=32&&(!r.breach||mode==='logistics')&&(r.foes.length||r.breach)) ||
+    !isBoolean(f.delay)|| !nonnegative(f.breach)||f.breach>32||(f.breach && e?.currentNode!=='region.logistics.warehouse') ||
+    !isBoolean(f.pursuit)||![f.noise,f.decay,f.cooldown,f.support,f.moving,f.down,f.companionDown,f.flash,f.hurt,f.muzzle,f.trips].every(nonnegative)||
+    f.noise>3 || !Number.isInteger(f.trips) || !(f.target===null||isVec2(f.target))) return false
+  if(!Array.isArray(f.receipts)||f.receipts.length>12||!f.receipts.every((r,i)=>region(r.region)&&
+    r.trip===f.trips-Number(!!e)-i && r.trip>0 && isString(r.summary) && isBoolean(r.signed) &&
+    r.signed===!!(i||!s.flags.returnPending) && isOneOf(r.result,['撤离','败退','撤退']) &&
+    isResourceState(r.cargo)&&isResourceState(r.loot)&&weight(r.cargo)<=32.0001 && nonnegative(r.minutes) &&
+    RESOURCE_IDS.every(k=>r.loot[k]<=r.cargo[k]))) return false
+  if((s.phase==='return')!==s.flags.returnPending || (f.trips>Number(!!e) && !f.receipts.length)) return false
+  if(s.flags.tracking && (e?.currentNode!=='region.logistics.exit'||s.flags.trackerRemoved)) return false
+  if(!e) return f.task===null && !f.down && !f.companionDown
+  if(s.party.some(a=>a.health<0 || a.health>a.maxHealth || !s.characters.some(c=>c.id===a.id && c.health===a.health &&
+    c.injury===a.injury && c.position.x===a.position.x && c.position.y===a.position.y))) return false
+  if(!f.trips||s.mode==='district'||s.district.room||!s.enemies.every(enemy) || payload(e)>capacity(e.vehicle)+.0001 ||
+    e.startedAt>s.clock.absoluteMinutes || (s.currentEvent && (s.enemies.length || f.task)) ||
+    s.player.health<0 || s.player.health>s.player.maxHealth || (f.companionDown && !s.party.length)) return false
+  const list=routes[s.mode]
+  if(!list.some(b=>b.id===e.currentNode) || s.buildings.some(b=>b.looted!==f.cleared.includes(b.id))) return false
+  if(!e.currentNode.endsWith('.entrance') && list.find(b=>b.kind!=='entrance'&&!f.cleared.includes(b.id))?.id!==e.currentNode) return false
+  if(f.task!==null) {
+    if(!f.task||!Object.hasOwnProperty.call(tasks,f.task.id)||!isFiniteNumber(f.task.left)||f.task.left<=0||f.task.left>8) return false
+    const job=f.task.id
+    if(job==='assist'&&!f.down || job==='revive'&&!f.companionDown) return false
+    const site={repair:'region.relay.mast',scan:'region.lab.archive',salvage:'region.logistics.exit',trail:'region.logistics.exit'} as const
+    if(job in site && (s.enemies.length||site[job as keyof typeof site]!==e.currentNode||
+      !near(s.player.position,job==='trail'?{x:900,y:380}:list.find(b=>b.id===e.currentNode)!.position,82)||
+      job==='salvage'&&s.flags.extraCache||job==='trail'&&!s.flags.tracking)) return false
+  }
+  return true
+}
+
 function validWorld(s: GameState) {
   if (!Object.keys(initialGameState).every(key => Object.prototype.hasOwnProperty.call(s, key))) return false
-  if (!validShelter(s) || !validDistrict(s) || !isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
+  if (!validField(s) || !validShelter(s) || !validDistrict(s) || !isResourceState(s.reportStart) || !Array.isArray(s.explored) || !s.explored.every(isString) ||
       !Array.isArray(s.inactiveBuildings) || !s.inactiveBuildings.every(isBuildingState)) return false
   if (!Object.keys(initialGameState.flags).every(key => typeof s.flags[key] === 'boolean')) return false
   const { absoluteMinutes, day, minuteOfDay, timeScale } = s.clock
   if (day !== Math.floor(absoluteMinutes / 1440) || minuteOfDay !== absoluteMinutes - day * 1440 ||
       timeScale <= 0 || timeScale > 60 || s.lastReportAt > absoluteMinutes || !s.worldSeed) return false
   if (s.phase === 'preparation' && (s.prepDay !== day || day < -7 || day > -1)) return false
-  const away = s.mode === 'logistics'
+  const away = s.mode !== 'district'
   if (away !== !!s.expedition || away !== (s.phase === 'expedition')) return false
   const district = away ? s.inactiveBuildings : s.buildings
   const logistics = away ? s.buildings : s.inactiveBuildings
   if (![district, logistics].every((list, i) => {
-    const map = i ? initialGameState.inactiveBuildings : initialGameState.buildings
+    const map = i ? routes[s.mode==='district'?'logistics':s.mode] : initialGameState.buildings
     return list.length === map.length && map.every(b => list.some(item => item.id === b.id && item.kind === b.kind))
   })) return false
   if (!initialGameState.characters.every(actor => s.characters.some(c => c.id === actor.id))) return false
@@ -268,6 +313,16 @@ function validWorld(s: GameState) {
   if (s.currentEvent?.id === 'prep.evening' && !s.flags[`prepared${day}`]) return false
   if (s.currentEvent?.id.startsWith('prep.day') && s.currentEvent.id !== `prep.day${-day}`) return false
   return true
+}
+
+// Early v4 saves predate the four one-off cost counters. Accept only the uniform
+// old shape across the whole ledger, never a partial or mixed set of counters.
+function migrateLedger(s:GameState):GameState {
+  const h=s.shelter
+  const counters={aidFood:0,aidWater:0,installation:0,transit:0}
+  if(![h.rates,...h.reports].every(row=>Object.keys(counters).every(k=>!(k in row)))) return s
+  return {...s,flags:{...s.flags,legacyLedger:true},shelter:{...h,rates:Object.assign({},counters,h.rates),
+    reports:h.reports.map(r=>Object.assign({},counters,r))}}
 }
 
 type Failure = Extract<LoadResult, { ok: false }>
@@ -287,7 +342,7 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     if (version > SAVE_SCHEMA_VERSION || (isRecord(state) && isFiniteNumber(state.schemaVersion) && state.schemaVersion > SAVE_SCHEMA_VERSION))
       return failure('future', '存档版本更高，已保留原档')
     const versions = [data.contentVersion, isRecord(state) ? state.contentVersion : undefined]
-    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0' && v !== '0.3.0'))
+    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0' && v !== '0.3.0' && v !== '0.4.0'))
       return failure('future', '未知内容版本，已保留原档')
     if (!isFiniteNumber(data.savedAt) || !hasStateShape(state) ||
         versions.some(v => v !== undefined && !isString(v)) ||
@@ -295,7 +350,7 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     if (version === 1 && (!state.buildings.length || !state.characters.length || !state.phase || !state.flags)) return invalid
     if (version === 2) {
       if (state.schemaVersion !== 2 || data.worldSeed !== state.worldSeed || versions.some(v => v !== '0.2.0') ||
-          !Object.keys(initialGameState).every(k => k === 'district' || k === 'shelter' || Object.hasOwnProperty.call(state,k)) ||
+          !Object.keys(initialGameState).every(k => k === 'field' || k === 'district' || k === 'shelter' || Object.hasOwnProperty.call(state,k)) ||
           !Array.isArray(state.inactiveBuildings) || !state.inactiveBuildings.every(isBuildingState)) return invalid
       const active = state.mode === 'district'
       const city = active ? state.buildings : state.inactiveBuildings
@@ -306,14 +361,17 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     }
     if (!legacy && (versions.some(v => v !== CONTENT_VERSION) || data.worldSeed !== state.worldSeed)) return corrupt
     if (version===3 && (state.schemaVersion!==3 || versions.some(v=>v!=='0.3.0') || data.worldSeed!==state.worldSeed ||
-        !Object.keys(initialGameState).every(k=>k==='shelter' || Object.hasOwnProperty.call(state,k)) ||
+        !Object.keys(initialGameState).every(k=>k==='field'||k==='shelter' || Object.hasOwnProperty.call(state,k)) ||
         !validDistrict(state))) return invalid
-    const world=legacy ? migrateShelter(version===3
-      ? {...state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION}
-      : migrateLegacy(state)) : state
+    if (version===4 && (state.schemaVersion!==4 || data.worldSeed!==state.worldSeed ||
+        versions.some(v=>v!=='0.4.0') || !Object.keys(initialGameState).every(k=>k==='field'||Object.hasOwnProperty.call(state,k)))) return invalid
+    if(legacy && !['district','logistics'].includes(state.mode)) return invalid
+    const upgraded={...state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION}
+    const world=!legacy ? state : migrateField(version===4 ? migrateLedger(upgraded) :
+      migrateShelter(version===3 ? upgraded : migrateLegacy(state)))
     if (!validWorld(world)) return invalid
     const message = [source === 'interrupt' ? '已恢复中断快照' : source === 'backup' ? '已从备份恢复' : '已读取存档',
-      legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', getLocation(world)].filter(Boolean).join(' · ')
+      legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', world.flags.legacyLedger?'旧账缺少一次性支出明细':'',getLocation(world)].filter(Boolean).join(' · ')
     return { ok: true, source, state: world, savedAt: data.savedAt, migrated: legacy, message }
   } catch {
     return invalid

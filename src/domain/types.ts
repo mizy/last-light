@@ -1,5 +1,5 @@
 export type Vec2 = { x: number; y: number }
-export const GAME_MODES = ['district', 'logistics'] as const
+export const GAME_MODES = ['district', 'logistics', 'relay', 'lab'] as const
 export type GameMode = typeof GAME_MODES[number]
 export const GAME_PHASES = ['preparation', 'disaster', 'shelter', 'expedition', 'return', 'upgrade', 'raid', 'act2', 'summary'] as const
 export type GamePhase = typeof GAME_PHASES[number]

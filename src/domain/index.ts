@@ -10,3 +10,6 @@ export {
   patientNames, patientPlace, vanStatus, commandCompanion, migrateShelter,
   type CrewId, type Patient, type Consumption, type DailyReport, type ShelterState,
 } from './shelter'
+export { fieldAction, tasks, type Task } from './combat'
+export { payload, weight, capacity, type FieldState } from './expedition'
+export { routes, regions, gateways, fieldCover, type Region } from './field-map'

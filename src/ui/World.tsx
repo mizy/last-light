@@ -1,7 +1,7 @@
 import { useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
-import { STATIONS, isSite, snowBlock, roomBoxes, projectRoomPoint, WORLD_SCALE, projectDistrictPoint, projectMapPoint, districtMap, logisticsMap, type Site, type GameState, type Vec2, type WorldSnapshot } from '../domain'
+import { gateways, routes, STATIONS, isSite, snowBlock, roomBoxes, projectRoomPoint, WORLD_SCALE, projectDistrictPoint, projectMapPoint, districtMap, logisticsMap, type Site, type GameState, type Vec2, type WorldSnapshot } from '../domain'
 import { CharacterModel, type CharacterAssetId } from '../assets'
 
 const colorByKind: Record<string, string> = { bunker: '#c8905e', cafe: '#b87363', gas: '#d8b66a', factory: '#718c91', hospital: '#c6d5c8', checkpoint: '#8d9a83', supermarket: '#a9b88f', entrance: '#9c8b72', logistics: '#b18d68', warehouse: '#8c7567', workshop: '#6d8c8a', raider_camp: '#865d62', parking: '#7e8a83', exit: '#b7a26d' }
@@ -11,6 +11,9 @@ export function DistrictWorld({ snapshot }: { snapshot: WorldSnapshot }) {
   return <group>
     <mesh rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[52, 34]} /><meshStandardMaterial color={snow ? '#b4c8cd' : '#63797b'} roughness={0.95} /></mesh>
     <Block at={[-16.87,.02,0]} size={[3,.05,32]} color={snow ? '#78989d' : '#27434a'} />
+    {snapshot.gateways && (['relay','lab'] as const).map(m=><group key={m} position={projectDistrictPoint(gateways[m],.09)}>
+      <Beacon name={routes[m][0].name} exit/>
+    </group>)}
     {snow && <group position={projectDistrictPoint({x:snowBlock.x+snowBlock.width/2,y:snowBlock.y+snowBlock.height/2})}>
       <Block at={[0,.23,0]} size={[snowBlock.width*WORLD_SCALE,.45,snowBlock.height*WORLD_SCALE]} color="#becfd1" />
       {[-1.55,-.7,.12,.89,1.53].map((x,i) => <mesh key={x} position={[x,.29,i%2?.14:-.14]} scale={[.85,i%2?.56:.87,.7]} castShadow>
@@ -36,14 +39,101 @@ export function DistrictWorld({ snapshot }: { snapshot: WorldSnapshot }) {
   </group>
 }
 
-export function LogisticsWorld({ snapshot }: { snapshot: WorldSnapshot }) {
+function Beacon({name,active=false,exit=false}:{name:string;active?:boolean;exit?:boolean}) {
+  const color=exit?'#53efbc':active?'#ffc363':'#7ca5b0'
   return <group>
-    <mesh rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[52, 34]} /><meshStandardMaterial color="#657b76" roughness={1} /></mesh>
-    {logisticsMap.roads.map(road => <Road key={road.id} points={road.points} width={road.width} tone={road.tone} mode="logistics" />)}
-    <mesh position={[0, 0.02, -7.4]} receiveShadow><boxGeometry args={[8, 0.08, 1.2]} /><meshStandardMaterial color="#4a5c5d" roughness={1} /></mesh>
-    {snapshot.buildings.map(building => <Building key={building.id} {...building} home={snapshot.porterHome} player={snapshot.player.point} />)}
-    {snapshot.actors.map(actor => <Actor key={actor.id} {...actor} />)}
-    <Player point={snapshot.player.point} />
+    {[-1,1].map(i=><group key={i} position-x={i*1.22}>
+      <Block at={[0,.54,0]} size={[.12,1.08,.12]} color="#243942"/>
+      <Block at={[0,1.11,0]} size={[.16,.31,.16]} color={color} glow/>
+      <Block at={[0,.38,0]} size={[.14,.16,.14]} color="#db904b"/>
+    </group>)}
+    <mesh rotation-x={-Math.PI/2} position-y={.03}><ringGeometry args={[1.19,1.22,32]}/><meshBasicMaterial color={color}/></mesh>
+    {(active||exit) && <pointLight position={[1,1,0]} color={color} intensity={4} distance={3}/>}
+    <Html position={[0,1.76,-1.4]} center zIndexRange={[5,1]}><div className="world-label" style={{color}}>{name}</div></Html>
+  </group>
+}
+
+function Beam({start,end,color,width}:{start:WorldSnapshot['player']['point'];end:WorldSnapshot['player']['point'];color:string;width:number}) {
+  const x=end[0]-start[0],z=end[2]-start[2]
+  return <mesh position={[(start[0]+end[0])/2,.24,(start[2]+end[2])/2]} rotation-y={-Math.atan2(z,x)}>
+    <boxGeometry args={[Math.hypot(x,z),.018,width]}/><meshBasicMaterial transparent opacity={.75} color={color}/>
+  </mesh>
+}
+
+export function LogisticsWorld({ snapshot:s }: { snapshot: WorldSnapshot }) {
+  const color=s.mode==='relay'?'#649792':s.mode==='lab'?'#a67551':'#48636c'
+  const ground=s.night?'#4c697b':'#a3b9c1'
+  const roads=s.mode==='logistics'?logisticsMap.roads:[{id:s.mode,width:62,tone:'arterial',points:routes[s.mode==='relay'?'relay':'lab'].map(b=>b.position)}]
+  return <group>
+    <mesh rotation-x={-Math.PI/2} receiveShadow><planeGeometry args={[65,46]}/><meshStandardMaterial color={ground} roughness={1}/></mesh>
+    {roads.map(r=>r.points.slice(1).map((p,i)=><Road key={r.id+i} points={[r.points[i],p]} width={r.width} tone={r.tone} mode={s.mode}/>))}
+    {[-1,1].map(side=><group key={side}>
+      {Array.from({length:22},(_,i)=><group key={i} position={[i*1.95-20,0,side*(12+(i*7%5)*.35)]}>
+        <Block at={[0,.7,0]} size={[1.84,1.4+(i%3),2.3]} color="#405860"/>
+        <Block at={[0,1.43+(i%3)*.5,0]} size={[1.88,.14,2.36]} color="#a5bbc5"/>
+      </group>)}
+    </group>)}
+    {s.cover.filter(b=>!b.id.startsWith('shed-')).map(b=>{
+      const w=b.width*WORLD_SCALE,d=b.height*WORLD_SCALE
+      return <group key={b.id} position={projectMapPoint({x:b.x+b.width/2,y:b.y+b.height/2},s.mode)}>
+        <Block at={[0,.51,0]} size={[w,1,d]} color={color}/>
+        <Block at={[0,1.03,0]} size={[w+.04,.12,d+.04]} color="#c4d5dc"/>
+        {[-.41,-.24,0,.24,.41].map(x=><Block key={x} at={[w*x,.52,d/2]} size={[.058,.88,.048]} color="#283f47"/>)}
+        {[-.4,.4].map(x=><Block key={x} at={[w*x,.85,d/2+.03]} size={[.19,.09,.04]} color="#ffbb57" glow/>)}
+      </group>
+    })}
+    {s.buildings.map(b=><group key={b.id} position={b.point}>
+      <Beacon name={(b.looted?'✓ ':'')+b.name} active={b.id===s.destination} exit={b.kind==='exit'}/>
+      {s.cover.some(c=>c.id==='shed-'+b.id) && <group position={[-1.75,0,-1.8]}>
+        <Block at={[0,.48,0]} size={[2.12,.97,1.2]} color={b.looted?'#42505b':color}/>
+        <Block at={[0,1.04,0]} size={[2.24,.15,1.26]} color="#bccecf"/>
+        {[-.76,-.28,.2,.68].map(x=><Block key={x} at={[x,.61,.62]} size={[.34,.35,.04]} color={b.looted?'#1c353e':'#ffc376'} glow={!b.looted}/>)}
+        {b.id==='region.relay.mast' && <group>
+          <Block at={[0,2.32,0]} size={[.13,3.3,.13]} color="#365160"/>
+          <mesh position={[0,3,0]} rotation-y={.6}><sphereGeometry args={[.71,12,8,0,Math.PI]}/><meshStandardMaterial color="#a9d5d4"/></mesh>
+          <Block at={[0,4,0]} size={[.21,.21,.21]} color={b.looted?'#51eaa4':'#ff5d40'} glow/>
+        </group>}
+        {b.kind==='parking' && [-.65,.65].map(x=><Block key={x} at={[x,.14,.56]} size={[.47,.45,.23]} color="#152432"/>)}
+      </group>}
+    </group>)}
+    {s.actors.map(actor=><Actor key={actor.id} {...actor}/>)}
+    {s.foes.map(e=>{
+      const point=projectMapPoint(e.position,s.mode,.1)
+      const aim=e.aim&&projectMapPoint(e.aim,s.mode,.15)
+      const beast=e.kind==='辐甲兽',human=e.kind==='流寇'
+      const plate=e.hit?'#fff8ef':e.weak?'#fb9647':beast?'#38454a':human?'#874531':'#4d5156'
+      const to=aim??(e.facing?projectMapPoint(e.facing,s.mode):s.player.point)
+      return <group key={e.id}>
+        {aim && <>
+          <Beam start={point} end={aim} color="#ff513d" width={beast?.5:.048}/>
+          <mesh position={aim} rotation-x={-Math.PI/2}><ringGeometry args={[.72,.82,32]}/><meshBasicMaterial color="#ff6041"/></mesh>
+        </>}
+        <group position={point}>
+          <group rotation-y={-Math.atan2(to[2]-point[2],to[0]-point[0])}>
+            {human?<group>
+              <ModelFallback color={plate}/>
+              <Block at={[0,1.13,0]} size={[.46,.25,.42]} color={e.role==='leader'?'#e7ae58':'#262934'}/>
+              <Block at={[.42,.7,.15]} size={[e.role==='sniper'?1.32:.86,.13,.11]} color="#1b2632"/>
+            </group>:<group scale={beast?1.65:1}>
+              <Block at={[0,.39,0]} size={[.83,.42,.39]} color={plate}/>
+              <Block at={[.42,.55,0]} size={[.36,.34,.36]} color={plate}/>
+              {[-1,1].map(side=><group key={side} position-z={side*.16}>
+                <Block at={[.61,.6,0]} size={[.045,.08,.09]} color="#ff7649" glow/>
+                {beast&&<Block at={[.58,.46,0]} size={[.43,.13,.14]} color="#cab898"/>}
+                {[-.3,0,.29].map(x=><Block key={x} at={[x,.58,0]} size={[.22,.13,.23]} color={e.weak?'#ffab60':'#738994'}/>)}
+                {[-.28,.29].map(x=><Block key={x} at={[x,.18,0]} size={[.13,.36,.13]} color="#243541"/>)}
+              </group>)}
+            </group>}
+          </group>
+          <Html position={[0,human||beast?1.58:1,0]} center zIndexRange={[7,1]}><div className="foe-tag">{s.target===e.id?'◎ ':''}{e.aim?'⚠ ':''}{e.name} {e.weak?'破甲':e.health}<i style={{width:e.health/e.maxHealth*100+'%'}}/></div></Html>
+        </group>
+      </group>
+    })}
+    {s.combat.muzzle>0 && s.combat.target && <Beam start={s.player.point} end={projectMapPoint(s.combat.target,s.mode)} color="#ffdc6c" width={.06}/>}
+    {s.combat.flash>0 && <pointLight position={s.player.point} intensity={14} distance={6} color="#fce49a"/>}
+    {s.player.health?<Player point={s.player.point}/>:<group position={s.player.point} rotation-z={Math.PI/2}>
+      <ModelFallback color="#d2a06a"/>
+    </group>}
   </group>
 }
 
@@ -167,7 +257,7 @@ function Player({ point }: { point: readonly [number, number, number] }) {
     <pointLight position-y={.9} color="#efbd73" intensity={1} distance={2} />
   </group>
 }
-function Actor({ point, name, id, role, rescuing }: WorldSnapshot['actors'][number] & { rescuing?: boolean }) {
+function Actor({ point, name, id, role, rescuing, health }: WorldSnapshot['actors'][number] & { rescuing?: boolean }) {
   const porter = id === 'porter'
   if (name === '灰壳犬') return <group position={point}>
     <Block at={[0,.32,0]} size={[.68,.34,.39]} color="#4a5257" />
@@ -180,7 +270,7 @@ function Actor({ point, name, id, role, rescuing }: WorldSnapshot['actors'][numb
   </group>
   return <group position={point}>
     {porter && <Block at={[0,.105,-.35]} size={[.56,.18,1.24]} color="#495954" />}
-    <group scale={.82} rotation-x={porter ? -1.25 : 0} position-y={porter ? .34 : 0}>
+    <group scale={.82} rotation-x={porter||!health ? -1.25 : 0} position-y={porter ? .34 : 0}>
       <ModelFallback color={porter ? '#b97653' : id === 'sela' ? '#3b5c75' : id==='lin_zhixia' ? '#ebe3d2' : id==='xu_xingyao' ? '#c78042' : '#527e79'}/>
     </group>
     {rescuing && id === 'sela' && <>
@@ -387,6 +477,13 @@ function PatientBed({patient,clinic}: { patient:WorldSnapshot['patients'][number
 function Infirmary({snapshot:s}: {snapshot:WorldSnapshot}) {
   const occupied=s.patients.filter(p=>p.place==='医疗区').length
   return <group>
+    {s.upgrades.gate && [-1,1].map(i=><Block key={i} at={[i*.88,.48,3.19]} size={[.34,.96,.38]} color="#c68948"/>)}
+    {s.upgrades.workshop && <group position={[.7,.45,-3.1]}>
+      <Block at={[0,0,0]} size={[1.3,.76,.63]} color="#b77f46"/>
+      <Block at={[0,.45,0]} size={[1.4,.14,.68]} color="#627b82"/>
+      <Html center position={[0,1,0]} zIndexRange={[6,1]}><div className="world-label">制造间</div></Html>
+    </group>}
+    {s.upgrades.water && <Block at={[3.53,.75,-2.8]} size={[.34,1.4,.43]} color="#68c6d7" glow={s.waterOn}/>}
     <Block at={[-2.78,1.13,-3.38]} size={[1.01,1.01,.09]} color="#22404b"/>
     {[[.69,.17],[.17,.69]].map(([w,h])=><Block key={w} at={[-2.78,1.14,-3.31]} size={[w,h,.1]}
       color={s.clinic?'#87e4cd':'#df9456'} glow={s.clinic}/>)}

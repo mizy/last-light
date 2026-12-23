@@ -4,8 +4,9 @@ import { strict as assert } from 'node:assert'
 
 export async function districtRoutes({ browser, open, fresh, shot, read, record, json }) {
   const results = {}
-  const shelter = process.env.M1_ROUTE==='shelter'
-  for (const route of shelter ? ['accept','refuse','aid','outside'] : ['lean','prepared','touch']) {
+  const field = process.env.M1_ROUTE==='field'
+  const shelter = field || process.env.M1_ROUTE==='shelter'
+  for (const route of field ? ['accept','refuse'] : shelter ? ['accept','refuse','aid','outside'] : ['lean','prepared','touch']) {
     if (process.env.DISTRICT_CASE && process.env.DISTRICT_CASE !== route) continue
     const times = []
     const touch = route === 'touch' || route==='outside' || (shelter && process.env.M3_TOUCH==='1')
@@ -209,7 +210,7 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
     await photo('home')
     const restored = await reload('sealed')
     assert.deepEqual(restored.district,dawn.district)
-    await json(route+'-v4.json',await read('save'))
+    await json(route+'-v5.json',await read('save'))
     await click('暂停')
     await click('保存游戏'); await click(/手动槽 1/)
     const manual = await read('slot1')

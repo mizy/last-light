@@ -1,9 +1,9 @@
-# 《雪停之前》首个可玩版本内容 ID 清单 v0.4.0
+# 《雪停之前》首个可玩版本内容 ID 清单 v0.5.0
 
 ## 1. 版本
 
 ```text
-contentVersion: 0.4.0
+contentVersion: 0.5.0
 ```
 
 本清单用于冻结首个可玩版本的内容标识。文案和数值可以调整，已发布 ID 的含义不能改变。
@@ -109,6 +109,12 @@ eve.refuse
 expedition.prepare.logistics
 expedition.prepare.radio
 expedition.prepare.rest
+expedition.prepare.relay
+expedition.prepare.lab
+expedition.prepare.relay_van
+expedition.prepare.lab_van
+return1.crew
+return1.bed
 return1.treat_wounded
 return1.store_resources
 return1.review_logs
@@ -148,6 +154,12 @@ region.logistics.workshop
 region.logistics.raider_camp
 region.logistics.parking
 region.logistics.exit
+region.relay.entrance
+region.relay.mast
+region.relay.exit
+region.lab.entrance
+region.lab.archive
+region.lab.exit
 ```
 
 ### 远征动作 ID
@@ -174,6 +186,12 @@ region.logistics.parking.abandon_driver
 region.logistics.exit.evacuate
 region.logistics.exit.continue
 region.logistics.exit.return_raider_camp
+region.relay.mast.repair
+region.relay.mast.combat
+region.relay.exit.evacuate
+region.lab.archive.scan
+region.lab.archive.combat
+region.lab.exit.evacuate
 ```
 
 ## 5. 角色 ID
@@ -329,3 +347,15 @@ flag.slice.completed
 | `crew.lin`、`crew.xu` | 灾后经营期在医院、维修厂或相应角色旁首次会面 | `crew.invite` 协助交班，`crew.decline` 留守原岗位 | 记录原因，加入者在地堡值班 |
 | `shelter.care` | 接纳后靠近病床 | `care.bed` 安置缺床者，`care.a`、`care.b` 按具名伤势与本班用药换药 | 回到病床，更新灯和床位 |
 | `shelter.desk` | 封门后在堡内北侧工作台 | `desk.power`、`desk.water`、`desk.medical`、`desk.repair` 查材料、工作状态与车况，`desk.sela`、`desk.eve` 需已接纳 | 回到值班台，更新供电、设施或外勤人员 |
+
+## 14. v0.5.0 外围与签收
+
+`interact` 按距离、区域和清点状态给出入口。`chooseEvent` 再次比对当前可用选择。三个区域的节点、战利品、在途行动和单据均由领域返回，UI 负责显示和存档。
+
+| 入口 | 行动与约束 | 结果 |
+| --- | --- | --- |
+| `expedition.prepare` | 已处理第三天来客，第四天起在环线可选三路，北、西入口只选本路。保留 `.radio` 徒步物流与 `.logistics` 默认交通，新增 `.relay`、`.lab` 和对应 `_van`。车辆需修好且有 3 份燃料 | 出发扣除携带物，按对应区域显示入口 |
+| `region.logistics` | 入口经过收费站，仓库、车间和营地可战可绕。停车场救人需药品和半天护送 | 司机线索、零件、宿敌或通行。撤离前可以开备用箱或走回营地拆追踪器 |
+| `region.relay` | `entrance` → `mast`，选 `repair` 或 `combat` → `exit.evacuate` | 接通中继，回收电力，记录内线 |
+| `region.lab` | `entrance` → `archive`，选 `scan` 或 `combat` → `exit.evacuate` | 伤势随情报变化，取证和药品入账。交火会增加敌意 |
+| `return.settlement` | 门口签收，`return1.crew` 消耗药品治疗外勤，`return1.bed` 仅超容时可铺床。原有三种处理均可签收 | 进入 `bunker.upgrade`，结清后可以再次出发。升级或资源不足时转到袭扰准备 |

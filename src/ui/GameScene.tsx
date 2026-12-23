@@ -2,11 +2,11 @@ import { Canvas } from '@react-three/fiber'
 import { Sparkles } from '@react-three/drei'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  commandCompanion, CARGO, cargoNames, isUnsafe, manageCargo, lossText, weather, roomHint, knownBuildings,
+  tasks, fieldAction, capacity, payload, fieldCover, gateways, canDepart, ORDERS, commandCompanion, CARGO, cargoNames, isUnsafe, manageCargo, lossText, weather, roomHint, knownBuildings,
   districtGoal, districtMap, snowBlock, preparationStatus, roomBoxes, bridgeBoxes, isSite,
   type CargoCommand, type Cargo, attack, createWorldSnapshot, formatGameTime, interact, movePlayer, stepSimulation, resumeFromPause, isAtHome, getLocation, chooseEvent, resetGame, setPausedBy, retreatAfterDefeat, type ChoiceId, type GameState } from '../domain'
 import { continueGame, readSlot, MANUAL_SLOTS, saveGame, type LoadResult, type ReadSlot, type SaveSlot } from '../storage'
-import { loadSettings, saveSettings, type GameSettings } from '../settings'
+import { loadSettings, saveSettings } from '../settings'
 import './GameScene.css'
 import { DistrictWorld, LogisticsWorld, FollowCamera } from './World'
 
@@ -22,7 +22,7 @@ const slots: Record<ReadSlot, string> = {
   slot1: '手动槽 1', slot2: '手动槽 2', slot3: '手动槽 3', primary: '自动安全点',
   backup: '上一备份', interrupt: '中断快照', archiveOpen: '通关 · 开放', archiveClosed: '通关 · 封闭', archiveSignal: '通关 · 观望',
 }
-const team = (s: GameState) => ['主角', ...(s.mode === 'logistics' ? s.party : s.characters)
+const team = (s: GameState) => ['主角', ...(s.mode !== 'district' ? s.party : s.characters)
   .filter(c => c.joined && c.alive && c.id===s.shelter.companion && s.shelter.order!=='return').map(c => c.name)].join('、')
 const archiveSlot = (s: GameState) => s.flags.settlementEntryOpen ? 'archiveOpen' : s.flags.settlementEntryClosed ? 'archiveClosed' : 'archiveSignal'
 
@@ -43,7 +43,8 @@ export function GameScene() {
   }
   const write = (next: GameState, slot: SaveSlot, overwrite = false) => {
     const result = saveGame(next, Date.now(), slot, overwrite)
-    setStatus(result.ok ? `${slots[slot]}已保存` : result.message)
+    if(result.ok && slot==='interrupt' && next.expedition) setStatus('')
+    else setStatus(result.ok ? `${slots[slot]}已保存` : result.message)
     return result.ok
   }
   const start = () => {
@@ -153,6 +154,11 @@ export function GameScene() {
       if (key === 'l' && s.flags.gateSealed && s.player.alive) { keys.current.clear(); setMenu('ledger') }
       if (key === 'f') apply(interact(s,'enter'))
       if (key === 'e') apply(interact(s))
+      if (s.expedition && !event.repeat) {
+        const command=({r:'escape','1':'heal','2':'light','3':'revive',x:'cancel'} as const)[key as 'r'|'1'|'2'|'3'|'x']
+        if(command) apply(fieldAction(s,command))
+        if(['z','c','v'].includes(key)) apply(commandCompanion(s,ORDERS[['z','c','v'].indexOf(key)]))
+      }
       if (key === 'j' || key === 'k') apply(attack(s, key === 'j' ? 'melee' : 'ranged'))
       if (key === 'm') { pause(); setMenu('map') }
     }
@@ -197,6 +203,12 @@ export function GameScene() {
   const act = () => apply(interact(latest.current, nearby?.id))
   const inventory = state.expedition?.carried ?? state.resources
   const close = () => setMenu(null)
+  const {field,expedition,party}=state
+  const task=field.task
+  const escape=() => apply(fieldAction(latest.current,latest.current.field.task?'cancel':'escape'))
+  const night=expedition && snapshot.night
+  const exit=state.buildings.find(b=>b.kind==='exit')?.position
+  const bearing=exit?Math.round(Math.atan2(exit.y-pos.y,exit.x-pos.x)*4/Math.PI):0
   return <main className={settings.highContrast ? 'high-contrast' : ''}>
     {!playing ? <div className="title-screen">
       <WinterCity />
@@ -212,24 +224,26 @@ export function GameScene() {
         </nav>
       </section>
     </div> : <>
-      <section className={`viewport ${settings.showWorldLabels ? '' : 'labels-hidden'} ${shock ? 'quake' : ''}`}>
+      <section onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{
+        if(e.pointerType==='mouse' && (e.button===0 || e.button===2)) attackWith(e.button===2?'ranged':'melee')
+      }} className={`viewport ${settings.showWorldLabels ? '' : 'labels-hidden'} ${shock ? 'quake' : ''}`}>
         <Canvas shadows dpr={[1, 1.25]} camera={{ position: [0, 11, 9], fov: 42 }}
           frameloop={state.paused ? 'demand' : 'always'}
           fallback={<div>3D 场景暂时无法加载，请刷新页面重试。</div>}>
           <color attach="background" args={['#18303a']} />
           {!snapshot.ward && <fog attach="fog" args={['#233f49', 16, 35]} />}
           <ambientLight intensity={0.55} color="#c0dae5" />
-          <directionalLight castShadow position={[-6, 12, 5]} intensity={storm ? .64 : 1.8} color={storm ? '#a9d1e7' : '#ffe6c0'}
+          <directionalLight castShadow position={[-6, 12, 5]} intensity={night ? .31 : storm||expedition ? .64 : 1.8} color={storm||expedition ? '#a9d1e7' : '#ffe6c0'}
             shadow-mapSize={[1024, 1024]} shadow-camera-left={-17} shadow-camera-right={17}
             shadow-camera-top={15} shadow-camera-bottom={-15} shadow-normalBias={0.025} />
-          <hemisphereLight intensity={0.8} color="#d1e8e6" groundColor="#203b43" />
+          <hemisphereLight intensity={night ? .4 : .8} color="#d1e8e6" groundColor="#203b43" />
           {snapshot.mode === 'district' ? <DistrictWorld snapshot={snapshot} /> : <LogisticsWorld snapshot={snapshot} />}
           <FollowCamera target={snapshot.player.point} ward={snapshot.ward} />
           {!settings.reducedMotion && !snapshot.room && <Sparkles key={storm ? 'storm' : 'mist'} count={storm ? 640 : 95} scale={[36, 8, 26]} size={2} speed={storm ? 1.3 : .2} color="#d7e8dd" />}
         </Canvas>
       </section>
       {shock && <div className="flash" />}
-      <aside className="hud" hidden={!!menu || state.paused || !!state.currentEvent}>
+      <aside className={`hud${expedition?' field':''}${field.hurt?' struck':''}`} hidden={!!menu || state.paused || !!state.currentEvent}>
         <header>
           <section className="objective">
             <div className="eyebrow">{formatGameTime(state.clock)}　/　{getLocation(state)}</div>
@@ -241,6 +255,25 @@ export function GameScene() {
             onClick={() => { keys.current.clear(); setMenu('bag') }}>背包</button>}<button onClick={() => { pause(); setMenu('map') }}>地图</button><button onClick={pause}>暂停</button></nav>
         </header>
         <div className="feedback" aria-live="polite">{state.eventLog[0]?.text}</div>
+        {expedition && <section className="squad">
+          <div className="route-line"><b>{['→','↘','↓','↙','←','↖','↑','↗'][(bearing+8)%8]} 撤离</b>
+            <span>负重 {payload(expedition).toFixed(1)}/{capacity(expedition.vehicle)} · 噪音 {field.noise}/3 · 寒冷 {Math.round(state.player.cold)}</span></div>
+          <div>主角 {Math.ceil(state.player.health)}　{party[0]?.name} {Math.ceil(party[0]?.health??0)}
+            {field.down>0?'　倒地 '+Math.ceil(field.down)+' 秒':field.companionDown>0?'　救援 '+Math.ceil(field.companionDown)+' 秒':''}
+            {(state.enemies.length>0||field.breach>0) && <strong>　敌 × {state.enemies.length}</strong>}</div>
+          <div className="commands">{ORDERS.map((order,i)=><button key={order} aria-pressed={state.shelter.order===order}
+            onClick={()=>apply(commandCompanion(latest.current,order))}>{['Z 跟随','C 守点','V 撤退'][i]}</button>)}</div>
+          <div className="commands">
+            <button onClick={()=>apply(fieldAction(latest.current,'heal'))} disabled={!inventory.medicine||!!task}>1 包扎</button>
+            {field.companionDown>0?<button onClick={()=>apply(fieldAction(latest.current,'revive'))}>3 扶起</button>:
+              <button disabled={!inventory.fuel||!state.enemies.some(e=>e.kind==='灰壳犬')} onClick={()=>apply(fieldAction(latest.current,'light'))}>2 强光</button>}
+            <button className="exit" onClick={escape}>{task?'X 取消':'R 撤离'}</button>
+          </div>
+          {field.breach>0 && <output>{Math.hypot(pos.x-500,pos.y-220)<136?'卷门开启中':'回到卷门前'} · {Math.ceil(field.breach)} 秒</output>}
+          {field.delay && <small>警戒封锁 · 下次绕路多用 2 小时</small>}
+          {task && <output>{tasks[task.id]} · {task.left.toFixed(1)} 秒</output>}
+          {!inventory.ammunition && <small>无弹药 · J 近战</small>}
+        </section>}
         {storm && <div className="loss">{lossText(state)} <span>{snapshot.backupPower ? '应急供电' : '电网离线'}</span></div>}
         <div className="action">
           {nearby && <button className="primary" onClick={act}><b>E　{nearby.label}</b><small>{nearby.detail}</small></button>}
@@ -249,8 +282,8 @@ export function GameScene() {
         </div>
         <footer>
           <div className="vitals">生命 {Math.ceil(state.player.health)}　体力 {Math.round(state.player.stamina)}　威胁 {Math.round(state.settlement.threat)}%</div>
-          <span>WASD 移动　Shift 冲刺　F 开门　I 背包　{state.flags.gateSealed && 'L 账本　'}M 地图　Esc 暂停</span>
-          <nav><button onClick={() => attackWith('melee')}>J 近战</button><button onClick={() => attackWith('ranged')}>K 射击</button></nav>
+          {expedition?<span>停步射击　掩体可挡枪　R 撤离需 3 秒，受击中断</span>:<span>WASD 移动　Shift 冲刺　F 开门　I 背包　{state.flags.gateSealed && 'L 账本　'}M 地图　Esc 暂停</span>}
+          <nav><button onClick={() => attackWith('melee')}>J 近战</button><button disabled={!!expedition&&!inventory.ammunition} onClick={() => attackWith('ranged')}>K 射击</button></nav>
         </footer>
         <TouchControls onDirection={direction} onInteract={act} onMelee={() => attackWith('melee')} onRanged={() => attackWith('ranged')} />
       </aside>
@@ -361,6 +394,11 @@ function StreetMap({ state, onClose }: { state: GameState; onClose: () => void }
         {city && districtMap.roads.filter(r => roads.includes(r.id)).map(r =>
           <polyline key={r.id} fill="none" stroke="#32505b" strokeWidth={r.width} points={r.points.map(p=>[p.x,p.y].join(',')).join(' ')} />)}
         {city && state.district.loss && <rect {...snowBlock} fill="#e2977f" />}
+        {city && canDepart(state) && ['relay','lab'].map((r,i)=>{
+          const p=i?gateways.lab:gateways.relay
+          return <text key={r} x={p.x} y={p.y} fill="#94ffd7" fontSize="42">{i?'西侧隔离带':'北侧高架'}</text>
+        })}
+        {state.mode!=='district' && fieldCover(state.mode,state.worldSeed,state.field.broken).map(b=><rect key={b.id} {...b} fill="#527a80"/>)}
         {known.map(b => {
           const site = isSite(b.kind) ? b.kind : null
           return <g key={b.id} transform={`translate(${b.position.x} ${b.position.y})`}>

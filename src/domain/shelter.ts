@@ -28,7 +28,7 @@ export const initialShelter: ShelterState = {
   rates:blankRates(),reports:[],needs:{hunger:0,thirst:0,fatigue:0,stress:0},lastGuard:null,
 }
 export const dutyDay = (s:GameState) => Math.floor((s.clock.absoluteMinutes-360)/1440)
-export const canDepart = (s:GameState) => s.phase === 'shelter' && s.flags.shelterSettled && s.flags.eveContact && dutyDay(s)>=4
+export const canDepart = (s:GameState) => (s.phase === 'shelter' || s.phase === 'upgrade') && s.flags.shelterSettled && s.flags.eveContact && dutyDay(s)>=4
 export const atWard = (s:GameState) => s.district.room === 'bunker' && s.district.night === 'sealed'
 export const crewName = (s:GameState,id:CrewId) => s.characters.find(c=>c.id===id)!.name
 const meter = (v:number) => Math.max(0,Math.min(100,v))
@@ -121,10 +121,10 @@ export function runShelter(s:GameState, minutes:number):GameState {
   const n=s.shelter.needs
   const needs={hunger:meter(n.hunger+shortageFood*60-dt*5),thirst:meter(n.thirst+shortageWater*75-dt*5),
     fatigue:meter(n.fatigue+dt*30),stress:meter(n.stress+extra*dt*10+(shortageFood+shortageWater)*24)}
-  const cold=s.mode==='logistics' ? s.player.cold : meter(s.player.cold+dt*(s.district.room==='bunker' && f.online ? -95 : s.district.room ? -18 : 38))
+  const cold=s.mode!=='district' ? s.player.cold : meter(s.player.cold+dt*(s.district.room==='bunker' && f.online ? -95 : s.district.room ? -18 : 38))
   const penalty=shortageFood*12+shortageWater*18
   return {...s,resources:r,shelter:{...s.shelter,rates:totals,needs},
-    player:{...s.player,cold,health:s.player.alive ? Math.max(1,s.player.health-penalty) : s.player.health},
+    player:{...s.player,cold,health:s.player.alive && s.player.health ? Math.max(1,s.player.health-penalty) : s.player.health},
     settlement:{...s.settlement,morale:meter(s.settlement.morale-extra*dt-penalty/2),
       security:meter(s.settlement.security-extra*dt)}}
 }
@@ -200,7 +200,7 @@ export function shiftEvent(s:GameState):ActiveEvent {
     {id:'shift.rest',label:'短休六小时',detail:'恢复体力，缓解疲劳和寒冷'},cancel,
   ]}
 }
-export function crewEvent(s:GameState,lin:boolean):ActiveEvent {
+export function crewEvent(_s:GameState,lin:boolean):ActiveEvent {
   return {id:lin ? 'crew.lin':'crew.xu',speaker:lin ? '林知夏':'许星遥',title:lin ? '急诊室的白灯':'最后一把扳手',
     body:lin ? '“我不能离开急诊室太久。要是有人能来接班，我就去你那儿巡床。”' : '“我能修好那台发电机。房车还在的话，我也能替你省点材料。”',
     choices:[
@@ -335,7 +335,8 @@ export function patientPoint(s:GameState,i:number):Vec2 {
 
 export function commandCompanion(s:GameState,order:ShelterState['order']):GameState {
   if (s.paused || s.currentEvent || !s.player.alive || s.district.night!=='sealed' || s.district.room ||
-    s.shelter.order===order || s.mode!=='district' || !ORDERS.includes(order)) return s
+    s.shelter.order===order || !ORDERS.includes(order)) return s
+  if (s.expedition) return {...s,shelter:{...s.shelter,order}}
   const who=s.shelter.companion
   const characters=s.characters.map(c=>c.id===who?{...c,position:order==='return'?{x:835,y:712}:{...s.player.position}}:c)
   return {...s,characters,party:order==='return'?[]:characters.filter(c=>c.id===who),shelter:{...s.shelter,order}}

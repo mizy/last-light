@@ -11,5 +11,5 @@ export function EventPanel({ state, onChoose }: { state: GameState; onChoose: (c
 }
 
 export function DefeatPanel({ district, onLoad, onRetreat }: { district:boolean; onLoad: () => void; onRetreat: () => void }) {
-  return <div className="event-backdrop"><section className="event-panel" role="dialog" aria-modal="true" aria-labelledby="defeat-title"><span className="hud-kicker">{district ? '街区遇险' : '远征失败'}</span><h2 id="defeat-title">主角失去行动能力</h2><p>读取最近存档，或撤回地堡安全点。</p><div className="event-choices"><button onClick={onLoad}><strong>读取存档</strong><small>读取主存档或有效备份</small></button><button onClick={onRetreat}><strong>{district ? '撤回地堡' : '结束远征'}</strong><small>{district ? '丢下背包，耗时 60 分钟' : '撤回地堡，丢失远征携带物资'}</small></button></div></section></div>
+  return <div className="event-backdrop"><section className="event-panel" role="dialog" aria-modal="true" aria-labelledby="defeat-title"><span className="hud-kicker">{district ? '街区遇险' : '远征失败'}</span><h2 id="defeat-title">主角失去行动能力</h2><p>读取最近存档，或撤回地堡安全点。</p><div className="event-choices"><button onClick={onLoad}><strong>读取存档</strong><small>读取主存档或有效备份</small></button><button onClick={onRetreat}><strong>{district ? '撤回地堡' : '结束远征'}</strong><small>{district ? '丢下背包，耗时 60 分钟' : '确认丢失随身物资和战利品 · 3 小时 · 负伤撤回地堡'}</small></button></div></section></div>
 }

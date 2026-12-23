@@ -176,11 +176,12 @@ export function roomHint(s: GameState) {
 }
 
 export function isUnsafe(s: GameState) {
-  return !s.player.alive || s.enemies.length > 0 || s.phase === 'disaster' || s.district.searchUntil !== null
+  return s.field.down>0 || s.field.companionDown>0 || s.field.breach>0 || !!s.field.task || !s.player.alive || s.enemies.length > 0 || s.phase === 'disaster' || s.district.searchUntil !== null
 }
 
 export function districtGoal(s: GameState): Vec2 | undefined {
-  if (s.mode !== 'district') return
+  if(s.flags.tracking) return {x:900,y:380}
+  if (s.mode !== 'district') return s.buildings.find(b=>b.id===s.expedition?.currentNode)?.position
   const { room, night, taken } = s.district
   if (s.phase === 'disaster') {
     if (night === 'escort') return { x:650, y:590 }

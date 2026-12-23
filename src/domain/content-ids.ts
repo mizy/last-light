@@ -1,5 +1,5 @@
-export const SAVE_SCHEMA_VERSION = 4
-export const CONTENT_VERSION = '0.4.0'
+export const SAVE_SCHEMA_VERSION = 5
+export const CONTENT_VERSION = '0.5.0'
 
 export const SCENE_IDS = [
   'prep.evening', 'prep.day7', 'prep.day6', 'prep.day5', 'prep.day4', 'prep.day3', 'prep.day2', 'prep.day1',
@@ -28,6 +28,12 @@ export const EVENT_CHOICE_IDS = [
   'care.a', 'care.b', 'care.bed', 'crew.invite', 'crew.decline',
   'eve.accept', 'eve.limited_aid', 'eve.outside_shelter', 'eve.refuse',
   'expedition.prepare.logistics', 'expedition.prepare.radio', 'expedition.prepare.rest',
+  'expedition.prepare.relay',
+  'expedition.prepare.lab',
+  'expedition.prepare.relay_van',
+  'expedition.prepare.lab_van',
+  'return1.crew',
+  'return1.bed',
   'return1.treat_wounded', 'return1.store_resources', 'return1.review_logs',
   'upgrade.medical', 'upgrade.workshop', 'upgrade.water', 'upgrade.gate',
   'raid.defend', 'raid.negotiate', 'raid.hide', 'raid.move_wounded',
@@ -39,6 +45,12 @@ export const EXPEDITION_NODE_IDS = [
   'region.logistics.entrance', 'region.logistics.tollgate', 'region.logistics.warehouse',
   'region.logistics.workshop', 'region.logistics.raider_camp', 'region.logistics.parking',
   'region.logistics.exit',
+  'region.relay.entrance',
+  'region.relay.mast',
+  'region.relay.exit',
+  'region.lab.entrance',
+  'region.lab.archive',
+  'region.lab.exit',
 ] as const
 
 export const EXPEDITION_ACTION_IDS = [
@@ -48,6 +60,12 @@ export const EXPEDITION_ACTION_IDS = [
   'region.logistics.raider_camp.food', 'region.logistics.raider_camp.ammunition', 'region.logistics.raider_camp.intimidate', 'region.logistics.raider_camp.stealth', 'region.logistics.raider_camp.combat',
   'region.logistics.parking.rescue_driver', 'region.logistics.parking.water', 'region.logistics.parking.abandon_driver',
   'region.logistics.exit.evacuate', 'region.logistics.exit.continue', 'region.logistics.exit.return_raider_camp',
+  'region.relay.mast.repair',
+  'region.relay.mast.combat',
+  'region.relay.exit.evacuate',
+  'region.lab.archive.scan',
+  'region.lab.archive.combat',
+  'region.lab.exit.evacuate',
 ] as const
 
 export const EVENT_IDS = [...SCENE_IDS, ...EXPEDITION_NODE_IDS] as const

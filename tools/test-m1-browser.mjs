@@ -68,6 +68,18 @@ async function walkTo(key, text) {
   try { await page.locator('.action button').filter({ hasText:text }).waitFor() }
   finally { await page.keyboard.up(key) }
 }
+// Stay on the cleared lanes. A nearby prompt may appear on the wrong side of a crate.
+async function walkGrid(axis,goal) {
+  const coord=Number(axis==='y')
+  const now=Number((await page.locator('.survey').innerText()).match(/[0-9]+/g)[coord])
+  if(Math.abs(goal-now)<9) return
+  const sign=Math.sign(goal-now)
+  const key=coord?(sign>0?'s':'w'):(sign>0?'d':'a')
+  await page.keyboard.down(key)
+  try {
+    await page.waitForFunction(([i,to,d])=>(Number(document.querySelector('.survey').textContent.match(/[0-9]+/g)[i])-to)*d>=-6,[coord,goal,sign],{timeout:11000})
+  } finally {await page.keyboard.up(key)}
+}
 async function originalRoute() {
   const ctx = await browser.newContext({ viewport:{width:1440,height:900} })
   await open(ctx)
@@ -116,7 +128,7 @@ async function originalRoute() {
   await act('进入 堵塞收费站')
   await click(/绕行/)
   const toll = await read('save')
-  await hold('d',4000)
+  await walkGrid('x',500)
   await walkTo('w', '进入 物流仓库')
   await act('进入 物流仓库')
   await click(/战斗/)
@@ -131,21 +143,20 @@ async function originalRoute() {
   await shot('combat-resume')
   await click('读档')
   await click(/自动安全点/)
-  await hold('d',4000)
+  await walkGrid('x',500)
   await walkTo('w','进入 物流仓库')
   await act('进入 物流仓库')
   await click(/潜入搜刮/)
   record('七天安排、灾难、伊芙、徒步出发、跨区刷新、战斗中断未覆盖安全点')
-  // Use last checkpoint only to measure the next walk. All changes come from gameplay inputs.
+  // Follow the south lane around the cover at the workshop.
   for (const [x,y,name,choice] of [
     [500,700,'维修车间',/潜入拿走零件/],
     [900,380,'流寇营地',/让塞拉出面/],
     [1200,700,'房车停车场',/救援司机/],
     [1400,180,'撤离点',/现在撤离/],
   ]) {
-    const p = (await read('save')).state.player.position
-    if (Math.abs(p.x-x)>10) await hold(p.x<x ? 'd' : 'a',Math.abs(p.x-x)*1000/82)
-    await walkTo(p.y<y ? 's' : 'w', '进入 '+name)
+    await walkGrid('x',x)
+    await walkGrid('y',y)
     await act('进入 '+name)
     await click(choice)
   }
@@ -168,7 +179,7 @@ async function originalRoute() {
 try {
   browser = await chromium.launch({ channel:'chrome', headless:true, args:['--enable-unsafe-swiftshader'] })
   report.browser = browser.version()
-  if (['district','shelter'].includes(process.env.M1_ROUTE)) {
+  if (['district','shelter','field'].includes(process.env.M1_ROUTE)) {
     const { districtRoutes } = await import('./test-m2-browser.mjs')
     await districtRoutes({ browser, open: async ctx => { await open(ctx); return page }, fresh, shot, read, record, json })
   } else {
@@ -214,7 +225,7 @@ try {
   assert.equal(auto.state.flags.porterHome, true)
   assert.equal(auto.state.resources.medicine, 9)
   assert.equal(auto.state.clock.day, -7)
-  await json('home-v4.json',auto)
+  await json('home-v5.json',auto)
   record('同日返家，止血包领取一次，治疗一次')
   for (const n of [1,2,3]) {
     await click('保存游戏')

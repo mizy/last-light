@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  CREW, ORDERS, crewName, facilities, hasClue, occupancy, patientNames, patientPlace, vanStatus,
+  RESOURCE_IDS, resourceLabel, CREW, ORDERS, crewName, facilities, hasClue, occupancy, patientNames, patientPlace, vanStatus,
   getCityActions, type GameState, type ShelterState,
 } from '../domain'
 
@@ -21,8 +21,18 @@ export function ShelterPanel({state:s, close, command, bed}:{
     <div className="ledger-head"><h2>地堡账本</h2><button onClick={close}>合上账本</button></div>
     <div className="stocks">{Object.entries({食物:r.food,净水:r.water,药品:r.medicine,建材:r.materials,电力:r.power,燃料:r.fuel}).map(([label,value])=>
       <span key={label}>{label}<b className={value<1?'low':''}>{round(value)}</b></span>)}</div>
-    <nav>{['日报','床位','值班','设施'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>select(t)}>{t}{t==='床位' && missing.length?' !':''}</button>)}</nav>
+    <nav>{['日报','床位','值班','设施','远征'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>select(t)}>{t}{t==='床位' && missing.length?' !':''}</button>)}</nav>
+    {tab==='远征' && <>
+      <strong>{s.flags.relayOnline?'中继在线':'中继离线'}　{s.flags.labEvidence?'已取证':'样本未知'}　{s.flags.driverRoute?'司机路线图':''}</strong>
+      <small>敌意 {a.threat}　{s.flags.raiderHostile?'流寇已警戒':''}　{s.flags.trackerRemoved?'追踪器已移除':''}</small>
+      {!s.field.receipts.length && <p>暂无回城记录</p>}
+      {s.field.receipts.map(receipt=><article key={receipt.trip}>
+        #{receipt.trip}　{receipt.signed?'已签收':'待签收'} · {receipt.summary}
+        <small>{receipt.result==='败退'?'损失':'清单'}　{RESOURCE_IDS.filter(k=>receipt.cargo[k]).map(k=>resourceLabel(k)+' '+round(receipt.cargo[k])).join('　')||'空'}</small>
+      </article>)}
+    </>}
     {tab==='日报' && <>
+      {s.flags.legacyLedger && <small>旧版日报未分列救援、安装与交通支出，已保留原库存。</small>}
       <small>06:00 交班　每人每天消耗食物、净水各 1。缺床者用量加倍。</small>
       <article>本班已用　食物 {round(h.rates.food)}　水 {round(h.rates.water)}　电 {round(h.rates.power)}　治疗用药 {s.district.medicineUsed}
         {h.response==='reply' && !h.patients.length && <small>正在为伤员额外备水，每日 2 份。</small>}</article>
@@ -46,7 +56,7 @@ export function ShelterPanel({state:s, close, command, bed}:{
     {tab==='值班' && <>
       <strong>同行人选　{crewName(s,h.companion)}　·　{orders[h.order]}</strong>
       {s.mode==='district' && !s.district.room && <nav>{ORDERS.map(o=><button key={o} disabled={o===h.order} onClick={()=>command(o)}>{orders[o]}</button>)}</nav>}
-      <small>入堡向北到值班台换人。外勤指令适用于街区，出发时同行者在检查站集合。</small>
+      <small>入堡向北到值班台换人。出发时同行者在入口集合，外围按 Z 跟随、C 守点、V 撤至入口。</small>
       {CREW.map(id=><article key={id}><strong>{crewName(s,id)}　{h.history[id].length?roster[id]:'尚未遇见'}</strong>
         {h.history[id].map(line=><small key={line}>{line}</small>)}</article>)}
     </>}
@@ -56,6 +66,7 @@ export function ShelterPanel({state:s, close, command, bed}:{
         <small>基本负载 2，每台运行设备另耗电 1 / 天。</small></article>
       <article>净水站　{f.pump?'产水 +'+f.production+' / 天':f.water?'停电':'待修 · 建材 '+(hasClue(s)?1:3)}
         <small>医疗室　{f.medical?'清晨自动换药一人，需有床有药':s.bunkerUpgrades.medical?'停电':'未启用'}　制造间　{f.shop?'运行':s.bunkerUpgrades.workshop?'停电':'未启用'}</small></article>
+      <article>防爆门　{s.bunkerUpgrades.gate?'已升级 · 安全 +10':s.flags.prepGateReinforced?'已加固':'标准门'}</article>
       <article>房车　{v.reason}　耐久 {s.vehicleHealth}/{s.vehicleMaxHealth}
         <small>维修需建材 {v.cost}，出车需燃料 3。徒步无需车辆或燃料。</small></article>
     </>}

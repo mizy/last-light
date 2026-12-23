@@ -18,10 +18,16 @@ export async function runShelterRoute({page,route,x,y,action,photo,auto,click,re
   }
   const accept=route==='accept'
   const entry=async()=>{await action('开门','f');await y(182)}
+  const expedition=process.env.M1_ROUTE==='field'
+  const salvage=async()=>{
+    await y(100);await action('搜索 ·');await action('拾取到背包')
+    await y(296);await action('出门')
+  }
   if (accept) {
     await x(1095); await y(540); await x(1330); await y(345); await x(1225)
     await action('进入 社区医院'); await click(/邀请林知夏轮诊/)
     await x(1330); await y(723); await x(1420)
+    if(expedition) { await action('开门','f');await salvage() }
     await action('进入 维修厂'); await click(/邀请许星遥值班/)
     assert((await auto()).flags.linFound && (await auto()).flags.xuFound)
     await x(835)
@@ -71,7 +77,19 @@ export async function runShelterRoute({page,route,x,y,action,photo,auto,click,re
     await photo('restored')
     await y(296); await action('出门')
     await x(650); await y(651); await action('开门','f')
-    await photo('garage'); await action('出门'); await y(720); await x(835)
+    await photo('garage')
+    if(expedition) await salvage()
+    else await action('出门')
+    await y(720); await x(835)
+    if(expedition) {
+      await click('背包')
+      const store=page.locator('.cargo').filter({hasText:'建材'}).getByText('入库')
+      if(process.env.M3_TOUCH==='1') await store.tap()
+      else await store.click()
+      await click('合上背包')
+      assert.equal((await auto()).resources.materials,8)
+      record('维修厂和车库实搜建材，出发前入库 8')
+    }
     await click(/^账本/); await click('值班'); await click('原地守点')
     assert.equal((await auto()).shelter.order,'guard')
     await click(/^账本/); await click('值班'); await click('跟随')
@@ -100,6 +118,10 @@ export async function runShelterRoute({page,route,x,y,action,photo,auto,click,re
     await y(820);await x(1525);await y(176)
     if(accept) {
       await click('暂停'); await click('保存游戏'); await click(/手动槽 2/); await click('继续游戏')
+    }
+    if(process.env.M1_ROUTE==='field') {
+      const {runFieldRoute}=await import('./test-m4-browser.mjs')
+      return runFieldRoute({page,route,x,y,action,photo,auto,click,read,record,json,reload})
     }
     await action('进入 环线检查站'); await photo('checkpoint')
     await click(/确认徒步路线/)

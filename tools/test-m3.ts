@@ -5,7 +5,7 @@ import {
   interact, manageCargo, occupancy, patientPlace, resetGame, setPausedBy, stepSimulation, vanStatus,
   type ChoiceId, type GameState,
 } from '../src/domain'
-import { readSlot, saveGame, SAVE_KEY } from '../src/storage'
+import { SAVE_SCHEMA_VERSION, readSlot, saveGame, SAVE_KEY } from '../src/storage'
 import { evacuate, walk, waitDawn, meetEve } from './night-route'
 
 const db = new Map<string,string>()
@@ -33,7 +33,7 @@ const roundTrip = (s:GameState) => {
 const raw=readFileSync('tools/fixtures/save-v3.json','utf8')
 db.set(SAVE_KEY,raw)
 const legacy=readSlot('primary')
-assert(legacy.ok && legacy.migrated && legacy.state.schemaVersion===4)
+assert(legacy.ok && legacy.migrated && legacy.state.schemaVersion===SAVE_SCHEMA_VERSION)
 assert.deepEqual(legacy.state.resources,JSON.parse(raw).state.resources)
 assert.equal(db.get(SAVE_KEY),raw)
 assert(legacy.state.flags.eveAccepted)
