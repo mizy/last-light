@@ -788,6 +788,19 @@ function completeEvent(state: GameState, event: ActiveEvent, choiceId: ChoiceId)
   return next
 }
 
+// Early v6 camp menus only checked Sela's identity and health. Patch just that
+// choice so the normal validator still sees every other saved ID and constraint.
+export function migrateCampEvent(s:GameState):GameState {
+  const menu=s.currentEvent
+  if(menu?.id!=='region.logistics.raider_camp' || s.expedition?.currentNode!==menu.id) return s
+  const id='region.logistics.raider_camp.intimidate'
+  const sela=s.party[0]
+  if(sela?.id!=='sela' || !sela.health || menu.choices.find(c=>c.id===id)?.disabled!==false) return s
+  const current=nodeEvent(s)?.choices.find(c=>c.id===id)
+  if(!current?.disabled) return s
+  return {...s,currentEvent:{...menu,choices:menu.choices.map(c=>c.id===id?current:c)}}
+}
+
 // On load and on submit, a choice must still be offered by this place and duty shift.
 export function validShelterEvent(s:GameState):boolean {
   const event=s.currentEvent

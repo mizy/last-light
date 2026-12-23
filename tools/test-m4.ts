@@ -5,7 +5,7 @@ import {
   interact, isUnsafe, movePlayer, payload, resetGame, resumeFromPause, retreatAfterDefeat,
   stepSimulation, togglePause, weight, type ChoiceId, type GameState,
 } from '../src/domain'
-import { readSlot, saveGame, SAVE_KEY } from '../src/storage'
+import { continueGame, INTERRUPT_KEY, readSlot, saveGame, SAVE_KEY } from '../src/storage'
 import { evacuate, meetEve, waitDawn } from './night-route'
 
 const db=new Map<string,string>()
@@ -136,6 +136,43 @@ for(const invalid of [
   assert(!saveGame(stale,321,'interrupt').ok)
 }
 console.log('Review · camp presence, follow, guard, return, fallen and stale submission OK')
+
+// 9ebf2c7 Chrome, V before the camp, then reload with the menu open.
+db.clear()
+const priorCamp=readFileSync('tools/fixtures/save-v6-camp.json','utf8')
+const prior=JSON.parse(priorCamp)
+assert(possible(prior.state) && prior.state.shelter.order==='return')
+db.set(INTERRUPT_KEY,priorCamp)
+const only=continueGame()
+assert(only.ok && only.migrated && only.source==='interrupt' && only.state.paused)
+assert(!possible(only.state))
+assert.deepEqual({...only.state,currentEvent:prior.state.currentEvent},prior.state)
+assert.equal(db.get(INTERRUPT_KEY),priorCamp)
+const current=resumeFromPause(only.state)
+assert.equal(chooseEvent(current,intimidate),current)
+assert.equal(chooseEvent(current,'region.logistics.raider_camp.stealth').expedition?.currentNode,'region.logistics.parking')
+assert(!saveGame(prior.state,321,'interrupt').ok)
+assert.equal(db.get(INTERRUPT_KEY),priorCamp)
+assert(saveGame(current,322,'interrupt').ok)
+const campReload=continueGame()
+assert(campReload.ok && !campReload.migrated)
+assert.deepEqual(campReload.state,only.state)
+for(const change of [
+  (s:GameState)=>{s.currentEvent!.choices[0].id='upgrade.medical'},
+  (s:GameState)=>{s.currentEvent!.choices[2].id='upgrade.medical'},
+  (s:GameState)=>{s.currentEvent!.choices[1].disabled=true},
+  (s:GameState)=>{s.player.position={x:500,y:700}},
+  (s:GameState)=>{s.expedition!.loot.food=-1},
+]){
+  const bad=JSON.parse(priorCamp)
+  change(bad.state)
+  const raw=JSON.stringify(bad)
+  db.set(INTERRUPT_KEY,raw)
+  assert(!continueGame().ok)
+  assert.equal(db.get(INTERRUPT_KEY),raw)
+}
+db.clear()
+console.log('Review 2 · legacy camp-only resume, unchanged expedition, strict writes, unrelated IDs and fresh saves OK')
 const quiet=choose(camp,'region.logistics.raider_camp.food')
 assert(!quiet.flags.raiderHostile)
 const driver=choose(at(quiet,1200,700),'region.logistics.parking.rescue_driver')

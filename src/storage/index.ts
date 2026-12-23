@@ -1,5 +1,5 @@
 import {
-  validFinale, migrateFinale, migrateField, payload, capacity, routes, tasks, weight,
+  validFinale, migrateFinale, migrateField, migrateCampEvent, payload, capacity, routes, tasks, weight,
   CREW, REPLIES, ORDERS, dutyDay, migrateShelter, arrivals, validShelterEvent,
   validBreach, NIGHT_STAGES, CARGO, districtMap, isSite, roomBounds, isUnsafe, startDisaster, near, desk,
   BUNKER_UPGRADE_IDS,
@@ -54,7 +54,7 @@ export type SaveEnvelope = {
 }
 
 export type SaveResult =
-  | { ok: true; savedAt: number; usedBackup: boolean }
+  | { ok: true; savedAt: number; usedBackup: boolean; pastEnding?: PastEnding }
   | { ok: false; code: 'unavailable' | 'quota' | 'serialization' | 'unsafe' | 'protected' | 'confirm' | 'archive'; message: string }
 
 export type LoadResult =
@@ -347,7 +347,7 @@ function migrateLedger(s:GameState):GameState {
 type Failure = Extract<LoadResult, { ok: false }>
 function failure(code: Failure['code'], message: string): Failure { return { ok: false, code, message } }
 
-function parse(raw: string | null, source: ReadSlot): LoadResult {
+function parse(raw: string | null, source: ReadSlot, intent:'read'|'write'='read'): LoadResult {
   if (raw === null) return failure('missing', '空槽位')
   const corrupt = failure('corrupt', source === 'backup' ? '备份损坏' : source === 'interrupt' ? '中断快照损坏' : '存档损坏')
   let invalid = corrupt
@@ -391,15 +391,17 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
         versions.some(v=>v!=='0.5.0') || !Object.keys(initialGameState).every(k=>k==='finale'||Object.hasOwnProperty.call(state,k)))) return invalid
     if(version<5 && !['district','logistics'].includes(state.mode)) return invalid
     const upgraded={...state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION}
-    const world=refresh ? upgraded : !legacy ? state : migrateFinale(version===5 ? upgraded : migrateField(version===4 ? migrateLedger(upgraded) :
+    const loaded=refresh ? upgraded : !legacy ? state : migrateFinale(version===5 ? upgraded : migrateField(version===4 ? migrateLedger(upgraded) :
       migrateShelter(version===3 ? upgraded : migrateLegacy(state))))
+    const world=version===6 && intent==='read' ? migrateCampEvent(loaded) : loaded
     if (!validWorld(world)) return invalid
     if (source.startsWith('archive') && (!world.flags.completed ||
         source.startsWith('archiveOpen')!==!!world.flags.settlementEntryOpen ||
         source.startsWith('archiveClosed')!==!!world.flags.settlementEntryClosed)) return invalid
     const message = [source === 'interrupt' ? '已恢复中断快照' : source === 'backup' ? '已从备份恢复' : '已读取存档',
+      world!==loaded ? '已按塞拉当前状态更新营地选项' : '',
       refresh ? `内容已更新 0.6.0 → ${CONTENT_VERSION}` : legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', world.flags.legacyLedger?'旧账缺少一次性支出明细':'',getLocation(world)].filter(Boolean).join(' · ')
-    return { ok: true, source, state: world, savedAt: data.savedAt, migrated: legacy || refresh, message }
+    return { ok: true, source, state: world, savedAt: data.savedAt, migrated: legacy || refresh || world!==loaded, message }
   } catch {
     return invalid
   }
@@ -438,6 +440,12 @@ function endingSlot(state:GameState):EndingSlot {
   return state.flags.settlementEntryOpen ? 'archiveOpen' : state.flags.settlementEntryClosed ? 'archiveClosed' : 'archiveSignal'
 }
 
+function freePastSlot(storage:Storage, slot:EndingSlot, savedAt:number):PastEnding {
+  let stamp=Number.isSafeInteger(savedAt) && savedAt>=0 && savedAt<1e15 ? savedAt : 0
+  while(storage.getItem(slotKey(`${slot}.${stamp}`))!==null) stamp++
+  return `${slot}.${stamp}`
+}
+
 // A resumed autosave may be the only surviving copy of the ending.
 export function archiveEnding(state:GameState, now=Date.now()):SaveResult {
   return saveGame(resumeFromPause(state),now,endingSlot(state))
@@ -454,7 +462,8 @@ export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'p
     const auto = slot === 'primary'
     const backupRaw = auto ? storage.getItem(BACKUP_SAVE_KEY) : null
     const backup = parse(backupRaw, 'backup')
-    if ([previous, backup].some(result => !result.ok && (result.code === 'migration' || result.code === 'future')))
+    const archive=slot==='archiveOpen'||slot==='archiveClosed'||slot==='archiveSignal'
+    if (!archive && [previous, backup].some(result => !result.ok && (result.code === 'migration' || result.code === 'future')))
       return { ok: false, code: 'protected', message: '旧档迁移失败或版本过高，禁止覆盖。请使用其他手动槽。' }
     if (auto && !previous.ok && previous.code === 'corrupt' && !backup.ok && !overwrite)
       return { ok: false, code: 'protected', message: '自动档损坏且无有效备份，请另存到手动槽。' }
@@ -463,22 +472,26 @@ export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'p
     const envelope: SaveEnvelope = { schemaVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION,
       worldSeed: state.worldSeed, savedAt: now, state: slot === 'interrupt' ? setPausedBy(state, 'visibility') : state }
     const serialized = JSON.stringify(envelope)
-    const check = parse(serialized, slot)
+    const check = parse(serialized, slot, 'write')
     if (!check.ok) return { ok: false, code: 'serialization', message: `保存失败 · ${check.message}` }
     let created:string|undefined
-    if(slot==='archiveOpen'||slot==='archiveClosed'||slot==='archiveSignal') {
-      if(raw!==null && !previous.ok) return {ok:false,code:'protected',message:'原通关档不可读，已保留。请另存手动槽。'}
+    let pastEnding:PastEnding|undefined
+    if(archive) {
       if(previous.ok && previous.state.worldSeed===state.worldSeed)
         return {ok:true,savedAt:previous.savedAt,usedBackup:false}
       for(const name of pastEndings()) {
         if(!name.startsWith(slot+'.')) continue
         const old=readSlot(name)
-        if(old.ok && old.state.worldSeed===state.worldSeed) return {ok:true,savedAt:old.savedAt,usedBackup:false}
+        if(old.ok && old.state.worldSeed===state.worldSeed) return {ok:true,savedAt:old.savedAt,usedBackup:false,pastEnding:name}
+      }
+      // An unreadable named slot is never overwritten, even for a future version.
+      if(raw!==null && !previous.ok) {
+        const name=freePastSlot(storage,slot,now)
+        storage.setItem(slotKey(name),serialized)
+        return {ok:true,savedAt:now,usedBackup:false,pastEnding:name}
       }
       if(previous.ok && raw) {
-        let stamp=Number.isSafeInteger(previous.savedAt) && previous.savedAt>=0 && previous.savedAt<1e15 ? previous.savedAt : 0
-        while(storage.getItem(slotKey(`${slot}.${stamp}`))!==null) stamp++
-        created=slotKey(`${slot}.${stamp}`)
+        created=slotKey(freePastSlot(storage,slot,previous.savedAt))
         storage.setItem(created,raw)
       }
     } else if(auto || slot==='interrupt') {
@@ -490,6 +503,7 @@ export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'p
           old.state.worldSeed===state.worldSeed && endingSlot(old.state)===endingSlot(state))) continue
         const kept=archiveEnding(old.state,now)
         if(!kept.ok) return {ok:false,code:'archive',message:'通关档未保留，已停止覆盖。'+kept.message}
+        if(kept.pastEnding) pastEnding=kept.pastEnding
       }
     }
     const rotate = auto && previous.ok && raw !== null
@@ -503,7 +517,7 @@ export function saveGame(state: GameState, now = Date.now(), slot: SaveSlot = 'p
       }
       throw error
     }
-    return { ok: true, savedAt: now, usedBackup: rotate }
+    return { ok: true, savedAt: now, usedBackup: rotate, ...(pastEnding && {pastEnding}) }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'QuotaExceededError')
       return { ok: false, code: 'quota', message: '存档空间不足，保留了现有存档。' }

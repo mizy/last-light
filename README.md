@@ -79,6 +79,8 @@ pnpm dev
 
 - `storage` 和 `ui` 经 `src/domain/index.ts` 查询事件。`validShelterEvent(s)` 按阶段、日期、地点、队伍和现有资源重建本次事件，对照选项顺序、ID 和禁用状态。无当前事件时允许读档，错配时拒读并按已有规则回退。`getValidChoices(s)` 对错配返回空数组，`chooseEvent(s, id)` 再查一次，失效选择原样返回，不结算。营地出面要求塞拉是当前同行人、跟随、在行动中且未倒地，距营地小于 82 地图单位。撤回后可暂时离开，再下达跟随指令，等她到场后重新交涉。
 - `ui` 在通关、续读通关记录、暂停重试和确认重开时调用 `src/storage/index.ts` 的 `archiveEnding(s, Date.now())`。它将已完成的状态解除暂停后存到对应结局槽。同种子同结局在当前或往期已存在时返回原 `savedAt`，不轮换。不同种子轮换失败会撤销本次新增的往期副本。`pastEndings()` 包括旧版观望结局。`readSlot` 保持只读。`saveGame` 覆盖自动档或中断前保护可能丢失的通关记录，确认新游戏还会检查独立中断。补写失败返回 `{ok:false, code:'archive', message}`，UI 停在确认页并保留旧进度。仅 `storage` 写同源存档。
+- 读取 v6 时，`storage` 经领域公开入口调用 `migrateCampEvent(s)`。早期菜单只看塞拉身份与生命。若营地现场已禁止她出面，纯函数仅替换这一选项，再校验完整世界、选项顺序与可用性。`continueGame()` 或 `readSlot('interrupt')` 返回 `migrated: true` 及更新提示，原文不变。其他 ID 错配、异地菜单、错误资源仍拒读。写入和提交沿用严格校验。
+- 最近通关槽不可读时，`archiveEnding(s)` 仍按同种子、同结局查找可读的往期记录。找到则返回原保存时间，未找到则在 `archiveOpen.<时间戳>`、`archiveClosed.<时间戳>` 或 `archiveSignal.<时间戳>` 中另存，碰到已占用键递增避让。损坏、迁移失败和未来版本原文都保留。`SaveResult` 成功时可携带 `pastEnding`，直接读回可用 `if (result.ok && result.pastEnding) readSlot(result.pastEnding)`。确认重开也会传回所用往期槽，UI 提示从读档列表进入。配额不足仍可重试。
 - `createWorldSnapshot(s)` 返回嵌套只读的 `WorldSnapshot`。`combat` 仅含冷却、枪口、闪光和目标，`foes` 复制呈现字段及坐标。`backupPower` 表示有电，`generatorRunning` 表示机组运行。UI 依次用于照明和机组动画、声音，蓄电供电时保留照明并停机。
 - `src/main.tsx` 在懒加载 `GameScene` 前安装入口错误边界，失败时显示可重载的提示。`Stage` 仍由场景边界处理。仅点击「重新载入」才刷新页面。
 
@@ -110,3 +112,5 @@ M1_REPORT="$HOME/Last-Light-1.0-evidence/local/closed" M1_ROUTE=field DISTRICT_C
 
 - 复测归档失败时，在上方开放路线加 `M5_QUOTA=resume`，在封闭路线加 `M5_QUOTA=retry`。前者阻止覆盖并从自动档补写，后者释放模拟限额后在暂停菜单重试。仅专用槽写入被模拟拒绝。`M1_ROUTE=polish` 会单独拦截标题与场景分包并核对每次请求失败。
 - `M1_REPORT="$HOME/Last-Light-1.0-evidence/local/motor" M1_ROUTE=shelter DISTRICT_CASE=accept M6_SAMPLE=1 M6_BATTERY=1 node tools/test-m1-browser.mjs` 在地堡休息至燃料耗尽，比较运行、蓄电和刷新后的机组增益。
+
+- `M1_REPORT="$HOME/Last-Light-1.0-evidence/local/compat" M1_ROUTE=compat node tools/test-m1-browser.mjs` 先从 `tools/fixtures/save-v6-camp.json` 独立续玩。此样例是 9ebf2c7 生产版在 Chrome 撤回塞拉、打开流寇营地后强刷写出的原始快照。再从新游戏走通原主线，用本次完成的自动档验证最近槽损坏、同种子往期档复用、配额失败及补写重开。各组使用独立上下文。

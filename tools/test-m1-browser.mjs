@@ -204,6 +204,7 @@ async function originalRoute() {
   assert((await read('save')).state.flags.evacuated)
   await act('进入 地堡'); await click(/收听至第七天/)
   await click(/开放聚落/)
+  const completed=await read('save')
   await walkGrid('y',725); await act('查看第一章记录')
   await see('第一章 · 雪停之前')
   await shot('summary')
@@ -215,6 +216,7 @@ async function originalRoute() {
   assert(!(await read('save')).state.flags.completed)
   record('原主线物流、回程、升级、袭扰、总结与重开保留通关档')
   await ctx.close()
+  return completed
 }
 try {
   const tabs=process.env.M1_ROUTE==='background'
@@ -236,6 +238,9 @@ try {
     try {
       await background({ctx:raw.contexts()[0],open:async ctx=>{await open(ctx);return page},shot,record,json,read,fresh,click})
     } finally {await raw.close()}
+  } else if(process.env.M1_ROUTE==='compat'){
+    const { storageRecovery }=await import('./test-storage-browser.mjs')
+    await storageRecovery({browser,url,open:async ctx=>{await open(ctx);return page},click,shot,read,json,record,originalRoute})
   } else if(process.env.M1_ROUTE==='polish'){
     const { polish }=await import('./test-m6-browser.mjs')
     await polish({browser,open:async ctx=>{await open(ctx);return page},shot,record,json,url})

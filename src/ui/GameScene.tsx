@@ -31,6 +31,7 @@ const slots: Record<ReadSlot, string> = {
 const inCombat = (s: GameState) => s.finale.live || s.enemies.length > 0 || s.field.breach > 0
 const team = (s: GameState) => ['主角', ...(s.mode !== 'district' ? s.party : s.characters)
   .filter(c => c.joined && c.alive && c.id===s.shelter.companion && s.shelter.order!=='return').map(c => c.name)].join('、')
+const historyHint='通关记录已保留，可在「读档」的往期通关槽查看'
 
 export function GameScene() {
   const [state, render] = useState(resetGame)
@@ -38,10 +39,12 @@ export function GameScene() {
   const [menu, setMenu] = useState<Menu>(null)
   const [status, setStatus] = useState('')
   const [archiveError,setArchiveError]=useState('')
-  const keepEnding=(s:GameState)=>{
+  const keepEnding=(s:GameState,confirmation?:string)=>{
     const result=archiveEnding(s)
     setArchiveError(result.ok?'':result.message)
     if(!result.ok) setStatus('通关档写入失败。可在暂停菜单重试。'+result.message)
+    else if(result.pastEnding) setStatus(historyHint)
+    else if(confirmation) setStatus(confirmation)
     return result.ok
   }
   const [settings, setSettings] = useState(loadSettings)
@@ -84,13 +87,14 @@ export function GameScene() {
       return
     }
     if(!saved.ok && !window.confirm(saved.message+' 仍要开始吗？关闭页面前请另存到可用的手动槽。')) return
-    setStatus(saved.ok?'自动安全点已保存':saved.message)
+    setStatus(saved.ok?(saved.pastEnding?historyHint:'自动安全点已保存'):saved.message)
     setArchiveError('')
     resetView()
     publish(fresh)
     setMenu(null)
     setPlaying(true)
   }
+  const openLoad = () => { setStatus(''); setMenu('load') }
   const load = (result: LoadResult) => {
     if (!result.ok) { setStatus(result.message); return }
     if(latest.current.flags.completed && archiveError && !keepEnding(latest.current)) return
@@ -127,8 +131,8 @@ export function GameScene() {
     } else if (safe || isUnsafe(before)) {
       if (transfer) write(next, 'interrupt')
       const saved = write(next, 'primary')
-      if (next.flags.completed && !before.flags.completed && keepEnding(next) && saved)
-        setStatus('已保留通关档案与安全点')
+      if (next.flags.completed && !before.flags.completed)
+        keepEnding(next,saved?'已保留通关档案与安全点':undefined)
     }
   }
   const pause = () => publish(setPausedBy(latest.current, 'manual'))
@@ -265,7 +269,7 @@ export function GameScene() {
         <nav>
           <button className="primary" onClick={() => setMenu('new')}>开始新游戏</button>
           <button disabled={!continueGame().ok} onClick={() => load(continueGame())}>继续游玩</button>
-          <button onClick={() => setMenu('load')}>读档</button>
+          <button onClick={openLoad}>读档</button>
           <button onClick={() => setMenu('settings')}>设置</button>
         </nav>
       </section>
@@ -333,17 +337,17 @@ export function GameScene() {
         </footer>
         <TouchControls onDirection={direction} onInteract={act} onMelee={() => attackWith('melee')} onRanged={() => attackWith('ranged')} />
       </aside>
-      {!menu && !unloaded && ( !state.player.alive ? <DefeatPanel district={state.mode === 'district'} onLoad={() => setMenu('load')} onRetreat={() => apply(retreatAfterDefeat(latest.current))} /> :
+      {!menu && !unloaded && ( !state.player.alive ? <DefeatPanel district={state.mode === 'district'} onLoad={openLoad} onRetreat={() => apply(retreatAfterDefeat(latest.current))} /> :
         state.paused ? <div className="backdrop"><section role="dialog" className="panel">
           <div className="eyebrow">{formatGameTime(state.clock)}　/　{getLocation(state)}</div>
           <h2>{state.pausedBy === 'visibility' ? '中断已暂停' : '已暂停'}</h2>
           <button className="primary" onClick={resume}>继续游戏</button>
           {state.flags.completed && archiveError && <>
             <p role="alert">通关档待保存。{archiveError}</p>
-            <button onClick={()=>{if(keepEnding(latest.current)) setStatus('已保留通关档案')}}>重试归档</button>
+            <button onClick={()=>keepEnding(latest.current,'已保留通关档案')}>重试归档</button>
           </>}
           <button disabled={isUnsafe(state)} onClick={() => setMenu('save')}>{isUnsafe(state) ? state.enemies.length ? '战斗中仅保留中断快照' : '仅保留中断快照' : '保存游戏'}</button>
-          <button onClick={() => setMenu('load')}>读档</button>
+          <button onClick={openLoad}>读档</button>
           <button onClick={() => setMenu('settings')}>设置</button>
           <button onClick={toTitle}>返回标题</button>
         </section></div> :

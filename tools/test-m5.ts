@@ -240,3 +240,54 @@ assert(saveGame(fresh,432,'primary',true).ok)
 assert.equal(read('archiveClosed').worldSeed,closed.worldSeed)
 assert(!read('archiveClosed').paused)
 console.log('Review · named quota, pending interrupt, retry, idempotent archives, rollback and restart OK')
+
+// A corrupt latest slot must not hide a healthy older copy or block a separate archive.
+db.clear()
+const named='last-light-archiveOpen'
+assert(archiveEnding(open,500).ok)
+assert(archiveEnding(second,501).ok)
+db.set(named,'{broken')
+assert(saveGame(open,502).ok)
+const intact=[...db]
+full=true
+const found=archiveEnding(open,503)
+assert(found.ok && found.pastEnding==='archiveOpen.500' && found.savedAt===500)
+assert.deepEqual([...db],intact)
+full=false
+const resumed=saveGame(fresh,504,'primary',true)
+assert(resumed.ok && resumed.pastEnding===found.pastEnding)
+assert.equal(pastEndings().length,1)
+assert.equal(db.get(named),'{broken')
+assert.equal(read(found.pastEnding).worldSeed,open.worldSeed)
+
+// Independent slot collision, failed write, retry on restart and idempotent re-read.
+assert(saveGame(second,505).ok)
+db.set(named+'.506','{reserved')
+const beforeFailure=[...db]
+blocked=named+'.507'
+const pending=saveGame(fresh,506,'primary',true)
+assert(!pending.ok && pending.code==='archive')
+assert.deepEqual([...db],beforeFailure)
+blocked=''
+const retry=saveGame(fresh,506,'primary',true)
+assert(retry.ok && retry.pastEnding==='archiveOpen.507')
+assert.equal(db.get(named),'{broken')
+assert.equal(db.get(named+'.506'),'{reserved')
+assert.deepEqual(read(retry.pastEnding),second)
+const afterRetry=[...db]
+const savedAgain=archiveEnding(second,508)
+assert(savedAgain.ok && savedAgain.pastEnding===retry.pastEnding && savedAgain.savedAt===506)
+assert(!saveGame(closed,509,'archiveOpen').ok)
+assert(!archiveEnding(fresh,510).ok)
+assert.deepEqual([...db],afterRetry)
+for(const protectedRaw of [JSON.stringify({schemaVersion:99}),JSON.stringify(broken)]){
+  db.clear()
+  db.set('last-light-archiveClosed',protectedRaw)
+  assert(archiveEnding(open,520).ok)
+  const extra=archiveEnding(closed,520)
+  assert(extra.ok && extra.pastEnding==='archiveClosed.520')
+  assert.equal(db.get('last-light-archiveClosed'),protectedRaw)
+  assert.deepEqual(read(extra.pastEnding),closed)
+  assert.deepEqual(read('archiveOpen'),open)
+}
+console.log('Review 2 · damaged latest, previous seed, alternate collision, quota, retry, future and failed migration protection OK')
