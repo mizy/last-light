@@ -140,9 +140,9 @@
 
 初始城区小区的完整建筑、路线、交互点、固定 NPC、事件位置和时代状态已汇总到 [`initial-residential-district-design.md`](initial-residential-district-design.md)。
 
-2D 玩法验证 Demo 的完整范围、制作阶段和验收标准已汇总到 [`2d-demo-plan.md`](2d-demo-plan.md)。
+当前玩法验证范围、制作阶段和验收标准已统一到 Web 3D 纵切片文档。
 
-Demo 的 Agent 控制、观察、回放和评测规则已写入 [`agent-control-design.md`](agent-control-design.md)，并加入 `2d-demo-plan.md` 的 Agent 操作接口章节。
+Agent 控制、观察、回放和评测规则已写入 [`agent-control-design.md`](agent-control-design.md)。
 
 主角、队友、居民和敌人已经统一为同一种角色实体，控制器可切换为人类、NPC AI、Agent 或脚本。具体规则见 [`unified-character-control-design.md`](unified-character-control-design.md)。
 

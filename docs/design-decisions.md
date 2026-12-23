@@ -44,7 +44,7 @@
 
 ### 技术方向
 
-**已确认** 继续采用 React、TypeScript、Three.js、Vite、WebGL 和 Storybook，首版无后端、账号和多人服务。
+**已确认** 继续采用 React、TypeScript、Three.js、Vite、WebGL 和 mz-3d-viewer，首版无后端、账号和多人服务。
 
 ### 实时世界方向
 

@@ -1,7 +1,7 @@
 {
   "name": "Last Light · 雪停之前",
   "short_name": "Last Light",
-  "description": "灾后郊区住宅区 2D 俯视实时玩法 Demo",
+  "description": "灾后郊区住宅区 Web 3D 实时玩法纵切片",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

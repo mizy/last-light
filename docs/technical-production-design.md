@@ -8,7 +8,7 @@
 - TypeScript 负责类型和领域规则
 - Three.js / WebGL 负责场景表现
 - Vite 负责开发和构建
-- Storybook 负责组件和状态验收
+- mz-3d-viewer 负责组件和状态验收
 - JSON 负责内容数据和浏览器存档
 - 首版没有后端、账号和多人服务
 
@@ -22,7 +22,7 @@ src/
 ├── storage/      存档、读档和版本迁移
 ├── ui/           页面、面板、场景和交互
 ├── assets/       资产清单、加载和降级
-└── stories/      Storybook 验收入口
+└── stories/      mz-3d-viewer 验收入口
 ```
 
 依赖方向必须保持：
@@ -31,11 +31,13 @@ src/
 content → domain
 generation → domain
 storage → domain
-ui → domain + content + generation
+settings → browser storage
+ui → domain + content + generation + storage + settings + assets
 stories → ui
+tools → public entries
 ```
 
-领域规则不能依赖 React、Three.js 或 Storybook。
+领域规则不能依赖 `content`、`storage`、React、Three.js 或 mz-3d-viewer。`schemaVersion`、`contentVersion` 与内容 ID 协议属于 `src/domain/content-ids.ts`，由 `src/content/index.ts` 作为公开入口再导出。
 
 ## 3. 核心数据对象
 
@@ -120,7 +122,7 @@ type ChoiceDefinition = {
 
 每条日志至少记录唯一 ID、游戏日、事件类型、参与角色、地点、玩家选择、资源变化、关系变化、建筑变化和后续标记。
 
-日志用于回顾玩家做过的事、触发延迟事件、计算结局条件，以及调试和 Storybook 验收。
+日志用于回顾玩家做过的事、触发延迟事件、计算结局条件，以及调试和 mz-3d-viewer 验收。
 
 ## 5. 存档结构
 
@@ -168,15 +170,14 @@ UI 层拥有当前打开的面板、选中状态、动画进度、视角缩放�
 - 资产按区域和场景延迟加载
 - 单次区域不同时加载全部初始城区小区和外围资产
 
-超过 500 kB 的生产包需要记录原因，并优先拆分 Three.js、Storybook 和区域资源。
+超过 500 kB 的生产包需要记录原因，并优先拆分 Three.js、mz-3d-viewer 和区域资源。
 
-## 10. Storybook 验收状态
+## 10. mz-3d-viewer 验收状态
 
 每个核心组件至少提供初始、资源不足、选择确认、选择结果、角色受伤、远征失败和小屏状态。
 
 第一批入口包括：
 
-- `Game/SettlementScene`
 - `Game/ResourcePanel`
 - `Game/ChoicePanel`
 - `Game/CharacterCard`
@@ -190,7 +191,7 @@ UI 层拥有当前打开的面板、选中状态、动画进度、视角缩放�
 
 1. 设计文档确认
 2. 领域规则测试
-3. Storybook 状态展示
+3. mz-3d-viewer 状态展示
 4. 真实页面主流程验证
 5. 移动端尺寸验证
 6. 控制台错误检查
@@ -208,9 +209,9 @@ UI 层拥有当前打开的面板、选中状态、动画进度、视角缩放�
 ### 工程门槛
 
 - `pnpm build` 通过
-- `pnpm build-storybook` 通过
+- `pnpm build-mz-3d-viewer` 通过
 - 关键领域约束有测试
-- 关键交互有 Storybook 状态
+- 关键交互有 mz-3d-viewer 状态
 - 重要页面无控制台错误
 
 ### 体验门槛
@@ -247,7 +248,7 @@ UI 层拥有当前打开的面板、选中状态、动画进度、视角缩放�
 - 远征状态不会错误覆盖初始城区小区状态
 - 生成区域可复现
 - 资产失败有降级方案
-- Storybook 能覆盖关键状态
+- mz-3d-viewer 能覆盖关键状态
 - 真实页面主流程和构建都通过
 - 每个版本都能说明已完成、未完成和已知风险
 
@@ -305,6 +306,6 @@ type ResourceState = {
 
 ## 17. Agent Bridge 边界
 
-2D Demo 提供本地 Agent Bridge。它可以读取当前可见状态并提交被授权角色与玩家相同的原子动作。Bridge 不拥有游戏状态，不允许直接写入资源、角色、关系、区域或 flag。角色身份和控制器必须分开保存。
+Web 3D 游戏提供本地 Agent Bridge。它可以读取当前可见状态并提交被授权角色与玩家相同的原子动作。Bridge 不拥有游戏状态，不允许直接写入资源、角色、关系、区域或 flag。角色身份和控制器必须分开保存。
 
 Agent 的观察、动作、结果和回放使用 `contentVersion`、`schemaVersion` 和 `worldSeed` 记录。相同版本、种子和动作序列应产生相同领域结果。

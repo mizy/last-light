@@ -1,2 +1,9 @@
 export type Vec2 = { x: number; y: number }
-export type GameMode = 'district' | 'logistics'
+export const GAME_MODES = ['district', 'logistics'] as const
+export type GameMode = typeof GAME_MODES[number]
+export const GAME_PHASES = ['preparation', 'disaster', 'shelter', 'expedition', 'return', 'upgrade', 'raid', 'act2', 'summary'] as const
+export type GamePhase = typeof GAME_PHASES[number]
+export const BUNKER_UPGRADE_IDS = ['medical', 'workshop', 'water', 'gate'] as const
+export type BunkerUpgradeId = typeof BUNKER_UPGRADE_IDS[number]
+export const PAUSE_REASONS = [null, 'manual', 'visibility'] as const
+export type PauseReason = typeof PAUSE_REASONS[number]

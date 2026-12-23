@@ -1,2 +1,2 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;600;700;800&display=swap');
-:root { font-family: Manrope, sans-serif; color: #edf4e8; background: #0b161a; font-synthesis: none; } * { box-sizing: border-box; } body { margin: 0; min-width: 320px; background: #0b161a; } button { font: inherit; }
+:root { font-family: Manrope, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #edf4e8; background: #0b161a; font-synthesis: none; } * { box-sizing: border-box; } body { margin: 0; min-width: 320px; background: #0b161a; } button { font: inherit; } button:focus-visible, input:focus-visible { outline: 2px solid #f1d6a0; outline-offset: 2px; }
+.app-loading { min-height: 100svh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 35%, #28494b 0, #10282e 42%, #091419 100%); color: #f1d6a0; font-weight: 800; }

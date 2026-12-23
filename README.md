@@ -19,13 +19,18 @@ pnpm dev
 
 ## 目录协议
 
-- `src/domain` 拥有游戏规则、状态和纯函数，不依赖 React、mz-3d-viewer 或渲染实现。
+- `src/domain` 拥有游戏规则、状态和纯函数，不依赖 `content`、`storage`、React、mz-3d-viewer 或渲染实现。
 - `src/domain/index.ts` 是领域公开入口。`src/ui` 通过它调用状态动作、地图数据、碰撞边界和世界投影，避免依赖领域内部文件。
-- `src/domain/game-state.ts` 的输入是 `GameState` 与原子动作参数，输出是新的 `GameState`。`movePlayer`、`interact`、`stepSimulation` 和 `togglePause` 都是纯状态变换，副作用由调用方管理。
+- `src/domain/game-state.ts` 的输入是 `GameState` 与原子动作参数，输出是新的 `GameState`。`GameState` 保存 `schemaVersion`、`contentVersion`、`worldSeed` 和完整世界状态。`movePlayer`、`interact`、`stepSimulation`、`togglePause` 和 `chooseEvent` 都是纯状态变换，副作用由调用方管理。
 - `src/domain/district-collision.ts` 提供 `getMapBounds(mode)` 和 `resolvePlayerPosition`。边界协议随 `district` 或 `logistics` 模式变化，建筑碰撞只作用于 `district` 模式，移动失败时保留上一位置。
 - `src/domain/district-map.ts` 输出固定郊区的道路、地块与环境物件数据。渲染器只读取这些数据，不写回地图状态。
-- `src/domain/world-projection.ts` 接收 `GameState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。它只负责像素坐标到世界坐标的投影，不改变领域状态。
-- `src/*.stories.tsx` 只负责 mz-3d-viewer 入口和展示参数。
+- `src/domain/world-projection.ts` 接收 `GameState`，输出只读 `WorldSnapshot`，其中包含玩家、建筑、角色的 Three.js 世界坐标和附近交互列表。`district` 模式投影 active 城区角色，`logistics` 模式只投影远征队 `party` 成员。它只负责像素坐标到世界坐标的投影，不改变领域状态。
+- `src/content/index.ts` 是内容 ID 的公开入口，再导出 `src/domain/content-ids.ts` 的协议常量与类型。`pnpm content:check` 会校验文档清单、内容登记和领域/UI 运行时 ID，当前覆盖 97 个流程 ID。
+- `src/storage/index.ts` 是版本化存档的公开入口，负责 envelope、主存档、备份恢复、完整字段形状校验和损坏结果；拒绝高于当前 schema 的未知版本。`src/settings/index.ts` 负责可访问性设置的读取和保存，保存失败由 UI 提示降级。
+- `src/assets/index.ts` 是角色资产的公开入口，`src/assets/manifest.ts` 负责运行时 assetId、URL 和降级状态，`pnpm assets:check` 通过公开入口核对它与公开 manifest。
+- `WorldSnapshot.mode` 区分城区和物流区投影，物流区使用独立地图尺寸和道路数据，渲染器不复用城区地块。
+- 允许依赖：`content → domain`、`storage → domain`、`ui → domain + storage + settings + assets`；`domain` 不依赖 `content`、`storage` 或 UI。
+- `src/ui/GameScene.tsx` 是唯一运行时场景入口，负责基于 Canvas/WebGL 的 React Three Fiber 场景渲染。
 - `docs` 记录美术、机制、资产管线和后续验收标准。
 
 ## 当前假设

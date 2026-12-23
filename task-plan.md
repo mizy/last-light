@@ -7,8 +7,8 @@
 ## 已完成
 
 - 新增 `district-collision.ts`，定义地图边界、建筑碰撞盒和轴向滑动修正
-- 新增 `world-projection.ts`，定义 2D 地图到 XZ 平面的公开快照协议
-- 新增 `ThreeDemoScene.tsx` 和响应式 HUD
+- 新增 `world-projection.ts`，定义 Web PWA 世界坐标协议到 XZ 平面的公开快照协议
+- 新增 `GameScene.tsx` 和响应式 HUD
 - `main.tsx` 默认渲染 3D 场景
 - 更新项目说明和资产来源记录
 

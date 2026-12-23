@@ -1,9 +1,10 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { GameScene } from './ui/GameScene'
 import './styles.css'
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><GameScene /></React.StrictMode>)
+const GameScene = lazy(() => import('./ui/GameScene').then(module => ({ default: module.GameScene })))
+
+createRoot(document.getElementById('root')!).render(<React.StrictMode><Suspense fallback={<main className="app-loading" role="status">正在点亮 Last Light…</main>}><GameScene /></Suspense></React.StrictMode>)
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

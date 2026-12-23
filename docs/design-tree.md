@@ -119,7 +119,7 @@
     ├── 程序化生成数据
     ├── 资产清单与资源降级
     ├── 性能目标
-    ├── Storybook 验收状态
+    ├── mz-3d-viewer 验收状态
     └── 版本里程碑
 ```
 
@@ -134,7 +134,6 @@
 - [`realtime-map-design.md`](realtime-map-design.md) 实时地图与交互点设计
 - [`npc-realtime-behavior-design.md`](npc-realtime-behavior-design.md) NPC 实时行为设计
 - [`initial-residential-district-design.md`](initial-residential-district-design.md) 初始城区小区完整玩法设计
-- [`2d-demo-plan.md`](2d-demo-plan.md) 2D 实时玩法 Demo 计划
 - [`agent-control-design.md`](agent-control-design.md) AI Agent 操作与评测设计
 - [`unified-character-control-design.md`](unified-character-control-design.md) 统一角色与控制权设计
 
@@ -151,8 +150,8 @@
 | 06 探索、战斗与程序化区域 | [`exploration-design.md`](exploration-design.md)、[`enemy-design.md`](enemy-design.md)、[`combat-design.md`](combat-design.md)、`game-design.md`、`disaster-design.md` | 首版规则已定，待实现 |
 | 07 随机事件与主线 | [`story-design.md`](story-design.md)、[`long-term-design-spec.md`](long-term-design-spec.md)、`game-design.md`、`development-plan.md` | 首版和长期规则已定，内容待实现 |
 | 08 Roguelite 与世界重开 | [`roguelite-design.md`](roguelite-design.md)、[`long-term-design-spec.md`](long-term-design-spec.md)、`game-design.md`、`design-decisions.md` | 规则已定，待实现 |
-| 09 表现与交互 | [`presentation-design.md`](presentation-design.md)、[`overcapacity-ui-spec.md`](overcapacity-ui-spec.md)、[`2d-demo-plan.md`](2d-demo-plan.md)、`art-direction.md`、`asset-pipeline.md` | 2D Demo 规格已定，待实现 |
-| 10 技术与生产 | [`technical-production-design.md`](technical-production-design.md)、[`agent-control-design.md`](agent-control-design.md)、`development-plan.md`、`asset-pipeline.md` | Demo 数据和 Agent 边界已定，待实现 |
+| 09 表现与交互 | [`presentation-design.md`](presentation-design.md)、[`overcapacity-ui-spec.md`](overcapacity-ui-spec.md)、`art-direction.md`、`asset-pipeline.md` | Web 3D 纵切片表现已落地，后续继续扩展 |
+| 10 技术与生产 | [`technical-production-design.md`](technical-production-design.md)、[`agent-control-design.md`](agent-control-design.md)、`development-plan.md`、`asset-pipeline.md` | Web PWA 3D 数据和 Agent 边界已定，待实现 |
 
 ## 3.1 首个可玩版本蓝图
 

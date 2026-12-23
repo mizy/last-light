@@ -148,7 +148,7 @@ type ScheduledEvent = {
 9. 远征失败不会覆盖已经保存的初始城区小区状态。
 10. 刷新页面可以恢复最近安全点。
 
-## 8. Storybook 状态
+## 8. mz-3d-viewer 状态
 
 首批需要提供：
 
@@ -169,4 +169,4 @@ type ScheduledEvent = {
 - 事件队列和 `onceKey` 规则确认。
 - 安全存档点确认。
 - 领域测试清单建立。
-- Storybook 实时状态入口建立。
+- mz-3d-viewer 实时状态入口建立。

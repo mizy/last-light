@@ -24,3 +24,43 @@
 ## 已知验证限制
 
 浏览器访问宿主不可用，`cua.getState()` 返回 `The browser access host is unavailable`，没有可用标签页。因此本轮没有取得真实 WebGL 截图、控制台和网络面板验收证据，生产构建与本地 HTTP 响应已通过。
+
+## 2026-12-22 · 商业化切片收口
+
+- 修复 `src/ui/GameScene.tsx` 的 Hook 顺序错误。`useMemo(createWorldSnapshot)` 现在在标题页和游戏页都按同一顺序执行，点击“开始新游戏”不会再清空页面。
+- 修复 `public/sw.js` 的响应缓存副作用。缓存副本使用安全的 `Response.clone()` 路径，缓存失败会被吞掉，不阻断导航或资源响应。
+- 增加 `index.html` 的 `mobile-web-app-capable` 元标签，清除 Chrome 对旧版 Apple PWA 元标签的重复提示。
+- 真实 Chrome 页面验收完成。桌面截图确认 WebGL 非空，角色、建筑、标签、跟随相机和 HUD 可见。地堡首次事件可打开并推进到下一天，设置面板、减少动效、Esc 暂停/恢复和手动存档反馈均可操作。
+- 刷新恢复验证完成。刷新后标题页显示“继续游玩”，继续后显示“已读取存档”，保存的阶段、资源和设置仍然存在。
+- Chrome DevTools Responsive 390×844 仿真确认窄屏 AX 树包含四向移动、互动、近战和远程触控按钮。点击移动端“互动”成功打开地堡事件。
+- 控制台复查只剩 React DevTools 提示和 Chrome 扩展注入的 `unload` 权限提示。应用自身的 Hook 错误和 service worker `Response body is already used` 错误已消失。
+- 实际验证命令通过 `pnpm check`、`pnpm exec tsc --noEmit --pretty false`、`node --check public/sw.js`、`pnpm build`、`git diff --check` 和 `curl -fsS -I http://127.0.0.1:5173/`。内容检查覆盖 96 个流程 ID，资产检查覆盖 8 个 manifest 条目，领域烟测覆盖准备期、避难所、远征、返回、升级、袭扰、第二幕总结和备份恢复。
+
+### 当前限制和风险
+
+- 仓库没有有效的 Storybook 脚本或非空 stories，本轮以真实 Chrome 页面和 DevTools 视口仿真作为视觉验收证据。
+- `GameScene` 懒加载 chunk 仍为约 974.53 kB，已与入口 chunk 分离，尚未继续拆分 Three.js、React Three Fiber 和 Drei 运行时。
+- `char.eve.v1` 仍保留在公开 manifest 中并标记 `rejected-pixel-source`，两个 wounded survivor 条目是可替换占位资源。资产检查会显式报告这些状态，运行时继续使用程序化降级模型。
+- 移动端完整事件流程尚未验证。DevTools 390×844 仅确认触控按钮可见和“互动”能打开地堡事件；最后一个移动事件选项未重新点击，完整事件推进目前只有桌面页面和领域烟测证据，需在后续 `e2e_verify` / `ui_accept` 节点补齐。
+- 桌面验收使用当前 Chrome 原生窗口，未固定到 1440×900；网络面板没有独立导出文件。两项证据缺口需在后续 `e2e_verify` / `ui_accept` 节点补齐。
+
+## 2026-12-22 · Review 修复
+
+- `GameScene` 读档不再覆盖 `mode`；标题页存档存在性改为在保存、读取和退出时更新；`visibilitychange` 持久化暂停后的状态；设置保存失败会在标题页和 HUD 提示；`chooseEvent` 在暂停时拒绝推进。
+- 新增 `src/domain/content-ids.ts`，领域层不再反向导入 `content`。补登记 `disaster.enter_shelter` 并更新内容清单；`pnpm content:check` 改为按清单分节校验，并扫描领域/UI 运行时 ID，当前覆盖 97/97 个流程 ID（`region.logistics.entrance` 为已登记未引用节点）。
+- `storage` 增加枚举与完整字段形状校验并拒绝未来 schema；`tools/check-assets.ts` 改走 `src/assets` 公开入口；物流区快照只投影远征队 `party` 成员；`public/sw.js` 批量缓存改为逐项校验同源与 2xx，并隔离单资源失败。
+- 领域烟测新增暂停选择、物流区快照/存档往返、畸形与未来版本存档回退备份断言。
+- 实际验证 `pnpm check`、`pnpm exec tsc --noEmit --pretty false`、`node --check public/sw.js`、`pnpm build`、`git diff --check` 均通过。SW 行为烟测确认 404 资源不会阻断整批缓存，跨域 URL 被过滤。生产构建场景 chunk 约 977.89 kB，仍保留体积提示。
+- 本轮未在浏览器重跑 UI 主流程；桌面 1440×900 固定、网络导出和移动端完整事件推进仍需在后续 `e2e_verify` / `ui_accept` 节点补齐。
+
+## 2026-12-22 · Review 修复（第二轮）
+
+- 修复 `bunker.upgrade` 资源不足死锁：仅列出可负担升级；全部不可负担时自动进入 `raid` 阶段并保留日志。
+- 修复 `shelter1.organize_supplies` 未设置 `signal` 的目标与触发漂移；检查站增加灾后结算与 Eve 事件前置条件。
+- 新增 `retreatAfterDefeat` 失败恢复协议与 UI 败退面板（读取存档/结束远征返回地堡安全点），`togglePause` 不再恢复死亡状态；`summary.exit` 改由 UI 保存成功后切回标题。
+- 存档校验复用领域公开枚举及内容 ID 集合，补充未知内容 ID 反例；`localStorage` 访问纳入异常边界并返回 `unavailable`。
+- 自动存档、安全点、`pagehide`、`visibilitychange` 和手动退出统一处理 `SaveResult` 失败提示。
+- 运行时默认角色资产改用 4KB 低模 `protagonist-v1.glb`，NPC 停止自动加载 29-33MB GLB；首屏角色模型请求从约 57MB 降至约 4KB。`GameScene` RAF 状态更新降频至 80ms，移动端方向键支持按住持续移动。
+- 实际验证命令：`pnpm check`、`pnpm exec tsc --noEmit --pretty false`、`pnpm build`、`node --check public/sw.js`、`git diff --check`。结果均通过；领域烟测覆盖资源不足升级、整理仓库、提前进入检查站反例、死亡恢复、内容 ID 反例和存储阻断异常。
+- 隔离临时 Chrome 配置以 390×844 打开生产构建并点击“开始新游戏”：标题页与游戏 HUD 正常，首屏角色 GLB 只请求 `protagonist-v1.glb`（4,156 bytes），没有自动拉取 29-33MB 的 `*-v2.glb` 或 NPC GLB，控制台错误数为 0。
+- 剩余风险：真实移动设备帧率与加载网络面板证据仍需在后续浏览器验收节点取得；`GameScene` 3D chunk 约 983KB 尚未继续拆分。

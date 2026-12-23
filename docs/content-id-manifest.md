@@ -67,6 +67,7 @@ prep1.escort_contact
 ### 灾难和人物
 
 ```text
+disaster.enter_shelter
 shelter1.repair_power
 shelter1.check_radio
 shelter1.organize_supplies

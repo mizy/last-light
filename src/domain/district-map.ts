@@ -48,3 +48,13 @@ export const districtMap = {
     { id: 'snowbank.01', x: 250, y: 790, kind: 'snowbank' }, { id: 'snowbank.02', x: 1280, y: 790, kind: 'snowbank' },
   ] as DistrictProp[],
 } as const
+
+export const logisticsMap = {
+  width: 1600,
+  height: 1040,
+  roads: [
+    { id: 'logistics.main', points: [{ x: 70, y: 420 }, { x: 500, y: 420 }, { x: 900, y: 380 }, { x: 1200, y: 700 }, { x: 1450, y: 180 }], width: 54, tone: 'arterial' },
+    { id: 'logistics.warehouse', points: [{ x: 500, y: 420 }, { x: 500, y: 220 }], width: 34, tone: 'service' },
+    { id: 'logistics.workshop', points: [{ x: 500, y: 420 }, { x: 500, y: 700 }], width: 34, tone: 'service' },
+  ] as DistrictRoad[],
+} as const
