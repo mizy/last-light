@@ -346,8 +346,12 @@ try {
   report.failure = String(error)
   process.exitCode = 1
 } finally {
-  await json('report.json',report)
-  await browser?.close()
+  // Release the private origin even if the Chrome transport takes time to disconnect.
   server.close()
   server.unref()
+  try {
+    await json('report.json',report)
+  } finally {
+    await browser?.close()
+  }
 }
