@@ -275,3 +275,21 @@ const cornered={...at(guard,498,223),worldSeed:cornerSeed,party:[],
 assert.equal(attack(cornered,'ranged').expedition,cornered.expedition)
 assert(tick(cornered,4).player.health<cornered.player.health,'flanker must round the warehouse shed')
 console.log('Warehouse corner flanker reached the player without shooting through cover')
+
+// Fire across the same crate before and after a wounded brute destroys it.
+const aimAtCrate={x:cover.x-35,y:cover.y+20}
+const opposite={x:cover.x+cover.width+35,y:cover.y+20}
+const incomingRound={...raiders.enemies[0],position:opposite,aim:aimAtCrate,aimBuddy:false,windup:.1}
+const shielded={...at(raiders,aimAtCrate.x,aimAtCrate.y),party:[],enemies:[incomingRound]}
+assert.equal(tick(shielded,.2).player.health,shielded.player.health)
+const crash={...beast.enemies[0],position:opposite,health:40,aim:aimAtCrate,aimBuddy:false,windup:.1}
+const smashed=restore(tick({...at(beast,aimAtCrate.x,aimAtCrate.y),enemies:[crash],party:[]},.2))
+assert(smashed.field.broken.includes(cover.id))
+const exposed=tick({...shielded,field:{...shielded.field,broken:smashed.field.broken}},.2)
+assert.equal(exposed.player.health,shielded.player.health-16)
+const sniper={...labFight.enemies.find(e=>e.role==='sniper')!,position:{x:1030,y:600},
+  aim:labFight.player.position,aimBuddy:false,windup:.1}
+const shot={...labFight,party:[],enemies:[sniper]}
+assert.equal(tick(shot,.2).player.health,shot.player.health-22)
+assert.equal(tick(at(shot,820,560),.2).player.health,shot.player.health)
+console.log('Intact cover stopped gang fire, charge damage persisted, exposed shots and sniper sidestep passed')
