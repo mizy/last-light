@@ -183,3 +183,60 @@ M3 核心放行条件已满足。尚未实测真机、独立后台冻结与代�
 - `baseline.txt`、`version.txt` 记录分支、提交与缓存。保留 `631d77c` 及用户的 `tsconfig.tsbuildinfo`，SHA-256 仍为 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。仅提交本地 main，记录 `stale_daemon`，未重启、推送或发布。
 
 **M5 核心放行条件已满足。** 以上是阶段实现自测。时间窗口允许迟到，失败保留伤势和门损，不做永久死亡。`focus.log`、`freeze.log` 中独立无头标签切换、最小化和冻结探测未产生可核验的后台事件，不能据此判通过。实际页面离开时的隐藏和刷新中断已实测。真机、代表性性能、首次自然游玩 30–60 分钟、M6 终版音画和整章独立验收尚未验证。
+
+## M6 · 第一章 1.0.0 本地候选 · 2026-12-24
+
+基于 `6e7f409`，实现 `e61220f`。应用和内容 1.0.0，存档形状沿用 v6。证据根目录为 `/Users/miaozhuang/Last-Light-1.0-evidence/M6-6e7f409.xd0N0o/`，以下路径相对于该目录。[截图与测试报告](file:///Users/miaozhuang/Last-Light-1.0-evidence/M6-6e7f409.xd0N0o/index.html) 可离线打开。所有通关操作来自独立 Chrome 测试配置中的真实键鼠或模拟触点。读取 HUD、快照和渲染统计，不注入游戏状态。
+
+### 07　实景与音效
+
+| 项目 | 实现与本轮复验 | 证据 |
+| --- | --- | --- |
+| 灾前商业街 | `District` 绘制药店、灯串、货摊、路灯和车辆。第 −1 天 07:02，商街值守点东 654 南 495，能走进药店取药 | `open/accept-before.png`、`chapter/pharmacy.png` |
+| 同机位灾后 | 第 0 天 00:01，同一位置，熄灯、积雪、路肩、雪障与绕行入口可辨。画面与真实碰撞共用领域投影。两种准备损失不同，沿维护通道折返 | `open/accept-after.png`、`open/accept-passage.png`、`district/prepared-after.png`、`district/outcomes.json` |
+| 地堡医疗区 | `Interior` 的电机组与分区，`World` 的平卧伤员、床位、包扎和照护灯。接纳后换药、安排床位、修电并投入医疗，复读保留。触控竖屏同时看见两床和岗位 | `open/accept-beds.png`、`open/accept-ward.png`、`rescue/accept-ward.png`、`rescue/accept-ward-landscape.png` |
+| 物流夜战 | `Logistics` 增加库顶、掩体、靠灯作战范围与冷暖对比。角色旁可见敌方预警，面板指向撤离点。桌面和横屏触控实走，战斗中断后能继续，前院转移按阶段显示雪橇与伤员 | `open/accept-night.png`、`rescue/accept-night.png`、`rescue/accept-stretchers.png`、`chapter/combat-resume.png` |
+| 人物、天气、材质 | `Forms.Walker` 关节表现待机、行走、冲刺、搜索、攻击、受击和倒地。共享冷暖材质、接触阴影、遮挡处理。`Stage` 依天气显示雾、冻雨、风雪、积雪和最多 36 枚步迹，切区或重开清空。少动模式减免粒子与摆动。实走覆盖相关操作，未做逐帧动作质量评分 | `district/prepared-search-pharmacy.png`、`open/accept-escort.png`、`open/accept-attack.png`、`closed/refuse-ambush.png`、`perf/options-390.png` |
+| 空间声音 | 原创 Web Audio 风噪、发电机、脚步、无线电、战斗与警报，横向声像和距离衰减跟随固定镜头。实测移动声像有正负值、混音非零，医疗区出现 784 / 990 Hz、夜战出现 418 / 620 Hz 提示。测试观测信号与音频上下文，未主观试听。静音、暂停、设备拒绝时有可视提示 | `open/report.json`、`rescue/report.json` 的 samples、`perf/performance.json`、`perf/silent-retry.png` |
+| 许可与适配 | 只读核对指定下载目录和 `docs/generated-assets.md`。14 件的清单、SHA-256、GLB 结构、三角面、内嵌图像与材质一致。共 781,529,292 字节、22,381,704 三角面，均无蒙皮。5 件缺使用许可依据，另外 9 件还缺项目归属依据。全部保留原件，采用自制替代，未减面、烘焙、导入、追加生成或付费。历史 9 个角色也无绑定，生产构建排除旧素材 | `audit.py`、`audit.json`、`rigging.log`、`package.json`、仓库内 `asset-manifest.md` |
+
+### 08　性能、降级与加载
+
+Apple M2 Pro，32 GiB，macOS arm64，Chrome 159.0.8154.113 无头模式，ANGLE Metal，DPR 1。本机回环 `/last-light/`，各视口使用全新浏览器上下文，系统文件缓存未清空。冷开记录自导航至标题可交互、WebGL 首次清屏和点确认至首次清屏的毫秒数。移动统计两次行走和两次冲刺的默认帧缓冲区提交间隔，夜战统计开门中的连续区间。未测 GPU 实际呈现延迟。触屏为同机模拟，无法推断手机帧率。
+
+| 操作 | 画质 | 标题 / 首帧 / 确认后 ms | 秒 | 平均 fps | P50 / P95 / P99 ms |
+| --- | --- | --- | ---: | ---: | --- |
+| 1440×900 行走冲刺 | 自动精细 | 59.4 / 365.5 / 144.1 | 5.70 | 60.02 | 16.5 / 21.0 / 22.4 |
+| 390×844 触屏 | 自动省电 | 68.1 / 276.1 / 168.0 | 5.80 | 60.00 | 16.5 / 20.9 / 22.5 |
+| 844×390 触屏 | 自动省电 | 50.6 / 273.0 / 160.4 | 5.81 | 60.04 | 16.4 / 20.6 / 22.2 |
+| 1440×900 物流夜战 | 精细 | — | 19.98 | 60.01 | 16.4 / 21.4 / 22.7 |
+| 844×390 触屏夜战 | 省电 | — | 19.98 | 60.01 | 16.3 / 20.8 / 22.1 |
+
+- 独立移动测量见 `perf/frames-*.json` 和 `perf/performance.json`，实走夜战见 `open/night-performance.json`、`rescue/night-performance.json`。夜战组与其他测试并行运行。四核模拟时自动从 1440 降至 1094 宽，手动精细恢复至 1440。小视口保留 1 倍清晰度。省电减少飘雪与实时阴影。自动模式在连续三秒采样均值低于 36 fps 时降级。另用 Chrome 模拟 CPU 限速，18 倍时 37.5 fps 保持精细，28 倍时区间均值 24.8 fps 并自动切到省电，渲染宽度降至 1094。解除限速后保持省电，测得 60.31 fps。极端模拟负载未达到 30 fps，该补测不代表真实手机表现。见 `throttle.cjs`、`throttle.json` 和 `throttle.png`。
+- 标题延迟执行 Three.js，按需加载街区、室内、前院、外围。PWA 首次安装预取全部区域，离线时按需执行。因此分包减少初次执行成本，首次完整安装仍需下载分包。`package.json` 记录产物合计 1,234,288 字节，逐文件 gzip 合计 366,740 字节。Three.js 独立包 687.43 kB，gzip 177.15 kB，仍有大包提示。外部目录不自动清理。
+- `perf/expected-faults.json` 单独刻意阻断一次 Stage 文件并让音频设备拒绝初始化，`perf/asset-fallback.png` 和 `perf/silent-retry.png` 记录错误说明、重载、恢复行走与 HUD。常规网络统计排除独立故障上下文。`reject.log` 记录向构建副本添加空 GLB 后检查器按预期拒绝。
+
+### M1–M5 逐项回归
+
+| 项目 | 自测结果 | 证据 |
+| --- | --- | --- |
+| M1 | 同日取药、救人、返家，药品 8 → 10 → 9。三槽、取消和确认覆盖、强刷、跨日一次、在线缓存后关页禁网冷开、页面离开中断及原主线走至重开。竖横屏触控均实走救援 | `chapter/report.json`、`chapter/offline.png`、`chapter/touch-home-390.png`、`chapter/touch-home-844.png` |
+| M2 | 七天连续安排，12 地点、屋顶、维护通道、取消、重复拾取保护、折返封门。充分准备路线仅损失 2 电力，A 线损失净水 4、电力 12、伤势 +2 | `district.log`、`district/prepared-walk.json`、`open/outcomes.json` |
+| M3 | 接纳、有限援助、外围安置和拒绝均走至日报和决策后读档。接纳投入医疗、修车，拒绝仍可徒步。有限援助发出药物，外围安置出现受冻后果 | `open/`、`aid/`、`outside/`、`closed/` 的决定、日报和路线记录 |
+| M4 | 房车物流救出司机，徒步通信败退丢失 9.1 负重并耗时 180 分钟，恢复后接通中继。实验区取证、重进撤退，刷新签收核实结算。零资源、掩体、弹药耗尽、设备升级和种子回归包含领域用例 | `outing.log`、`outing/lab-signed.json`、`closed.log`、`open/logistics-signed.json`、`final-check.log` |
+| M5 A | 独立开局接纳伊芙 → 医疗 → 房车物流 → 守门 42.5 秒 → 开放聚落。耗弹 6、主角受伤、住户 7/7。回访四人、取消重开、确认重开和通关档复读 | `open/report.json`、`open/outcomes.json`、`open/archiveOpen.json` |
+| M5 B | 独立开局拒绝伊芙 → 徒步通信 → 败退恢复 → 断电 16.1 秒 → 封闭地堡。停电 24 小时、住户 2/4。回访四人、重开和归档复读 | `closed/report.json`、`closed/outcomes.json`、`closed/archiveClosed.json` |
+| M5 其他应对 | 前院谈判 12.7 秒，食物 −4。触控转移 13.9 秒，燃料 −3，门损 12%，无新增伤势 | `trade/report.json`、`rescue/report.json` |
+| 禁网独立回归 | 只访问标题后关页禁网，使用同一个浏览器配置连通 A、B 两周目。禁网后 269 次响应全部由 Service Worker 提供。四个分区按需进入，中途可强刷。第二次重开后新旧种子不同，复读开放档报告与第一次一致 | `offline/report.json`、`offline/outcomes.json`、`offline/refuse-pair.png` |
+| 独立后台冻结 | 默认焦点模拟使 Chrome 持续返回 visible。关闭焦点模拟后用第二个测试标签和 CDP 冻结实测，无页面跳转。观察到 hidden → freeze → resume → visible，后台和返回时音频均挂起，玩家确认后才继续，位置一致且自动安全点未变 | `suspend/background.json`、`suspend/background-interrupt.json`、`suspend/back.png` |
+
+### 存档、构建和失败复测
+
+- `final-check.log` 的 `pnpm check` 通过 145 个流程 ID、10 条资产清单、领域正反例、M1–M6 与 P0。`final-static.log` 的非增量类型检查、未使用声明检查、单独 M6 测试类型检查、Service Worker 及浏览器脚本语法通过。`rc1.log` 与 `confirmation.log` 的两次 `pnpm build` 都通过，`compare.log` 核对两目录逐文件相同。构建目录、Vite 缓存和证据均在仓库外。
+- `tools/fixtures/save-v6.json` 为 M5 前院中断样本。格式 v6 的 0.6.0 旧内容只更新内容版本，验证暂停状态、实时计时、投影和再存。旧字段冲突、未来版本、配额不足、损坏档及错误写槽有拒绝与保护测试。`migrated-v1.json` 至 `migrated-v6.json` 为迁移结果。`replay.sh`、`replay.log` 用内存存储复读 70 份 v4、17 份 v5、56 份旧 v6 和 58 份本轮 v6，201 份读取、另存中断及复读均成功，原文不变。
+- `initial.log` 和 `split.log` 中配置缺 Node 声明、拆分后 Beacon 与天气引用缺失。改用构建工具自带读文件接口并补齐依赖。`first/failure.png` 的维护通道切场漏键改为场景就绪后消费移动输入，HUD 和时钟同步等待。`review/accept-ward.png` 发现室内残留室外脚印，分开实例键并随区域销毁，终测桌面和竖屏室内仅剩 39 件装饰实例。`review/accept-night.png` 的地面重复纹理已调整，省电小视口恢复 1 倍渲染。`review/failure.png` 中刷新前院后测试误判战斗结束，已等待战斗面板重新出现。对应终测见 `district/`、`open/`、`rescue/` 和 `offline/`。
+- `background/`、`tabs/` 中焦点模拟导致切页仍显示可见，`lifecycle/`、`tabtest/` 有窗口被遮挡、未取得前台的记录。改在测试专用无头 Chrome 的临时配置中通过 `noDefaults` 关闭焦点覆盖。`background-cdp/` 复现真实事件后，`suspend/` 增加事件序列断言再次通过。未触碰日常浏览器数据。
+- `summary.log`、`browser-totals.json` 统计 12 组最终 Chrome 用例共 299 张截图、1,216 次响应。普通请求失败及控制台错误均为 0，12 个本地页面端口已释放。原主线与离线双周目各有一条 Three.js 上下文丢失信息，未持续出现，后续转场和重开成功。其他信息为可见性及冻结事件。故障注入、性能补测及排查过程不并入常规网络统计。
+- `index-check.log`、`gallery.png` 为报告本地打开复核。452 个链接目标存在，主图均可解码，三种视口无横向溢出。`baseline.txt`、`version.txt` 记录分支、提交和缓存。保留 `631d77c`，用户未提交的 `tsconfig.tsbuildinfo` SHA-256 仍为 `2f8884e87fead98f8ef98780ade3991c09c1f9a01b97869f4a44a60d239e5fc9`。只在本地 main 提交。记录 `stale_daemon`，未重启、推送或发布。
+
+**本节点结果**　1.0.0 本地候选已实现。桌面与模拟触控、四景对照、存档迁移、离线复读、独立标签冻结和本机性能报告已完成。真机触控、真机 30 fps、手机切应用、实际扬声器听感和首次自然游玩 30–60 分钟未测。后续整章独立审查、E2E、UI 与交付验收仍待执行。上述记录仅为 M6 实现自测。
