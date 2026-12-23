@@ -112,6 +112,12 @@ export async function runFieldRoute({page,route,x,y,action,photo,auto,click,read
     await page.waitForTimeout(445)
   }
   await waitForGoal('维修车间')
+  if(process.env.M6_SAMPLE){
+    const { distribution }=await import('./test-m6-browser.mjs')
+    const mix=await page.evaluate(()=>window.measure())
+    const window20=mix.frames.filter(t=>t>mix.clock-22000&&t<mix.clock-2000)
+    await json('night-performance.json',{...mix,frames:window20,perf:distribution(window20)})
+  }
   const cleared=await auto()
   assert(cleared.flags.warehouseLooted && cleared.expedition.carried.ammunition<out.expedition.carried.ammunition)
   record('实战清仓 '+Math.round((performance.now()-start)/100)/10+' s · 余弹 '+cleared.expedition.carried.ammunition)

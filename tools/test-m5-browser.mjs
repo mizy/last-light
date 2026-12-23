@@ -44,6 +44,7 @@ export async function finishChapter({page,route,x,y,action,photo,auto,click,read
     await photo('attack')
     const fight=await reload('sealed')
     assert(fight.finale.live && fight.enemies.length>=1)
+    await inYard.waitFor()
     await json('raid-interrupt.json',await read('interrupt'))
     assert.deepEqual(await read('save'),safe)
     for(let i=0;i<40&&await inYard.isVisible();i++) {

@@ -1,21 +1,27 @@
-import { Canvas } from '@react-three/fiber'
-import { Sparkles } from '@react-three/drei'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  inYard, posts, CREW, crewName, planNames, tasks, fieldAction, capacity, payload, fieldCover, gateways, canDepart, ORDERS, commandCompanion, CARGO, cargoNames, isUnsafe, manageCargo, lossText, weather, roomHint, knownBuildings,
+  CONTENT_VERSION, inYard, posts, CREW, crewName, planNames, tasks, fieldAction, capacity, payload, fieldCover, gateways, canDepart, ORDERS, commandCompanion, CARGO, cargoNames, isUnsafe, manageCargo, lossText, weather, roomHint, knownBuildings,
   districtGoal, districtMap, snowBlock, preparationStatus, roomBoxes, bridgeBoxes, isSite,
   type CargoCommand, type Cargo, attack, createWorldSnapshot, formatGameTime, interact, movePlayer, stepSimulation, resumeFromPause, isAtHome, getLocation, chooseEvent, resetGame, setPausedBy, retreatAfterDefeat, type ChoiceId, type GameState } from '../domain'
 import { pastEndings, continueGame, readSlot, MANUAL_SLOTS, saveGame, type LoadResult, type ReadSlot, type SaveSlot } from '../storage'
 import { loadSettings, saveSettings } from '../settings'
-import './GameScene.css'
-import { DistrictWorld, LogisticsWorld, FollowCamera } from './World'
-
 import { ShelterPanel } from './ShelterPanel'
 import { SettingsPanel, EventPanel, DefeatPanel } from './Menus'
+import './GameScene.css'
+import { useSound } from './Sound'
+const Stage=lazy(()=>import('./Stage'))
+class StageBoundary extends Component<{children:React.ReactNode;onFail:()=>void}> {
+  state={ failed:false }
+  static getDerivedStateFromError() {return {failed:true}}
+  componentDidCatch(){this.props.onFail()}
+  render(){
+    return this.state.failed ? null : this.props.children
+  }
+}
 
 type MoveKey = 'arrowup' | 'arrowdown' | 'arrowleft' | 'arrowright' | 'shift'
 function DirectionButton({ label, ariaLabel, keyName, onDirection }: { label: string; ariaLabel: string; keyName: MoveKey; onDirection: (key: MoveKey, active: boolean) => void }) { return <button type="button" aria-label={ariaLabel} style={{ touchAction: 'none' }} onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); onDirection(keyName, true) }} onPointerUp={() => onDirection(keyName, false)} onPointerCancel={() => onDirection(keyName, false)} onLostPointerCapture={() => onDirection(keyName, false)}>{label}</button> }
-function TouchControls({ onDirection, onInteract, onMelee, onRanged }: { onDirection: (key: MoveKey, active: boolean) => void; onInteract: () => void; onMelee: () => void; onRanged: () => void }) { return <div className="touch-controls"><div className="touch-pad"><DirectionButton label="▲" ariaLabel="向上移动" keyName="arrowup" onDirection={onDirection} /><div><DirectionButton label="◀" ariaLabel="向左移动" keyName="arrowleft" onDirection={onDirection} /><DirectionButton label="▶" ariaLabel="向右移动" keyName="arrowright" onDirection={onDirection} /></div><DirectionButton label="▼" ariaLabel="向下移动" keyName="arrowdown" onDirection={onDirection} /></div><div className="touch-actions"><DirectionButton label="冲" ariaLabel="冲刺" keyName="shift" onDirection={onDirection} /><button className="touch-interact" aria-label="互动" onClick={onInteract}>E</button><button aria-label="近战攻击" onClick={onMelee}>J</button><button aria-label="远程攻击" onClick={onRanged}>K</button></div></div> }
+function TouchControls({ onDirection, onInteract, onMelee, onRanged }: { onDirection: (key: MoveKey, active: boolean) => void; onInteract: () => void; onMelee: () => void; onRanged: () => void }) { return <div className="touch-controls"><div className="touch-pad"><DirectionButton label="▲" ariaLabel="向上移动" keyName="arrowup" onDirection={onDirection} /><div><DirectionButton label="◀" ariaLabel="向左移动" keyName="arrowleft" onDirection={onDirection} /><DirectionButton label="▶" ariaLabel="向右移动" keyName="arrowright" onDirection={onDirection} /></div><DirectionButton label="▼" ariaLabel="向下移动" keyName="arrowdown" onDirection={onDirection} /></div><div className="touch-actions"><DirectionButton label="冲" ariaLabel="冲刺" keyName="shift" onDirection={onDirection} /><button className="touch-interact" aria-label="互动" onClick={onInteract}>互动</button><button aria-label="近战攻击" onClick={onMelee}>近战</button><button aria-label="远程攻击" onClick={onRanged}>射击</button></div></div> }
 
 type Menu = 'load' | 'save' | 'settings' | 'new' | 'map' | 'bag' | 'ledger' | null
 const slots: Record<ReadSlot, string> = {
@@ -36,8 +42,23 @@ export function GameScene() {
   const latest = useRef(state)
   const keys = useRef(new Set<string>())
   const active = useRef(false)
+  const [unloaded,setUnloaded]=useState(false)
+  const [ready,setReady]=useState(false)
+  const onReady=useCallback(()=>setReady(true),[])
+  const strikes=useRef(0)
+  const [session,setSession]=useState(0)
+  const resetView=()=>{
+    setSession(id=>id+1)
+    setReady(false)
+    strikes.current=0
+    keys.current.clear()
+    active.current=true
+  }
   const publish = (next: GameState) => {
-    if (latest.current.district.room !== next.district.room) keys.current.clear()
+    if (latest.current.district.room !== next.district.room || latest.current.mode!==next.mode || inYard(latest.current)!==inYard(next)) {
+      keys.current.clear()
+      setReady(false)
+    }
     latest.current = next
     if (next.paused || next.currentEvent) keys.current.clear()
     render(next)
@@ -51,16 +72,14 @@ export function GameScene() {
   const start = () => {
     const fresh = { ...resetGame(), worldSeed: crypto.getRandomValues(new Uint32Array(4)).join('-') }
     if (!write(fresh, 'primary', true) && !window.confirm('无法写入新自动档。仍要开始吗？关闭页面前请另存到可用的手动槽。')) return
-    keys.current.clear()
-    active.current = true
+    resetView()
     publish(fresh)
     setMenu(null)
     setPlaying(true)
   }
   const load = (result: LoadResult) => {
     if (!result.ok) { setStatus(result.message); return }
-    keys.current.clear()
-    active.current = true
+    resetView()
     publish(result.state)
     setPlaying(true)
     setMenu(null)
@@ -70,6 +89,7 @@ export function GameScene() {
     const current = latest.current
     if (!write(current, 'interrupt') && !window.confirm('中断快照写入失败。仍要离开并放弃未保存的进度吗？')) return
     active.current = false
+    setReady(false)
     setMenu(null)
     setPlaying(false)
   }
@@ -149,6 +169,7 @@ export function GameScene() {
       if (!playing || menu || s.paused || s.currentEvent) return
       const key = event.key.toLowerCase()
       if (key.startsWith('arrow')) event.preventDefault()
+      if (!ready && !['w','a','s','d','shift'].includes(key) && !key.startsWith('arrow')) return
       keys.current.add(key)
       if (key === 'i' && !inYard(s) && s.mode === 'district' && !s.enemies.length && s.district.searchUntil === null) {
         keys.current.clear()
@@ -162,22 +183,22 @@ export function GameScene() {
         if(command) apply(fieldAction(s,command))
         if(['z','c','v'].includes(key)) apply(commandCompanion(s,ORDERS[['z','c','v'].indexOf(key)]))
       }
-      if (key === 'j' || key === 'k') apply(attack(s, key === 'j' ? 'melee' : 'ranged'))
+      if (key === 'j' || key === 'k') attackWith(key === 'j' ? 'melee' : 'ranged')
       if (key === 'm' && !inCombat(s)) { pause(); setMenu('map') }
     }
     const up = (event: KeyboardEvent) => keys.current.delete(event.key.toLowerCase())
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
-  }, [playing, menu])
+  }, [playing, menu, ready])
 
   useEffect(() => {
-    if (!playing || menu || state.paused || state.currentEvent) return
+    if (!playing || !ready || menu || state.paused || state.currentEvent) return
     let frame = 0
     let last = performance.now()
     const tick = (now: number) => {
       const elapsed = now - last
-      if (elapsed >= 32 && !document.hidden && active.current) {
+      if (elapsed >= 15 && !document.hidden && active.current) {
         last = now
         const held = keys.current
         const x = Number(held.has('d') || held.has('arrowright')) - Number(held.has('a') || held.has('arrowleft'))
@@ -190,9 +211,11 @@ export function GameScene() {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, menu, state.paused, state.currentEvent])
+  }, [playing, ready, menu, state.paused, state.currentEvent])
 
   const snapshot = useMemo(() => createWorldSnapshot(state), [state])
+  const silent=useSound({s:snapshot,playing,muted:!!menu||state.paused||!ready,volume:settings.volume,
+    shots:strikes.current,event:state.currentEvent?.id,signal:!!state.flags.signal})
   const nearby = snapshot.interactions.find(item => item.id !== 'enter')
   const door = snapshot.interactions.find(item => item.id === 'enter')
   const extras = snapshot.interactions.filter(item => item !== nearby && item !== door && (item.id !== 'sela' || snapshot.ward))
@@ -201,8 +224,12 @@ export function GameScene() {
   const compass = goal && Math.hypot(goal.x-pos.x,goal.y-pos.y) > 42
     ? ['东','东南','南','西南','西','西北','北','东北'][(Math.round(Math.atan2(goal.y-pos.y,goal.x-pos.x)*4/Math.PI)+8)%8] : ''
   const shock = !settings.reducedMotion && state.currentEvent?.id === 'disaster.day0'
-  const storm = !snapshot.yard && snapshot.blackout && !snapshot.room && snapshot.mode === 'district'
-  const attackWith = (mode: 'melee' | 'ranged') => apply(attack(latest.current, mode))
+  const storm = !snapshot.yard && snapshot.blackout && !snapshot.room && snapshot.mode === "district"
+  const attackWith = (mode: 'melee' | 'ranged') => {
+    const next=attack(latest.current,mode)
+    if(next.step>latest.current.step) strikes.current++
+    apply(next)
+  }
   const act = () => apply(interact(latest.current, nearby?.id))
   const inventory = state.expedition?.carried ?? state.resources
   const close = () => setMenu(null)
@@ -212,14 +239,13 @@ export function GameScene() {
   const {finale}=state
   const fighting=!!expedition || finale.live
   const dark=snapshot.yard?.dark
-  const night=(expedition||snapshot.yard) && snapshot.night
   const exit=state.buildings.find(b=>b.kind==='exit')?.position
   const bearing=exit?Math.round(Math.atan2(exit.y-pos.y,exit.x-pos.x)*4/Math.PI):0
   return <main className={settings.highContrast ? 'high-contrast' : ''}>
     {!playing ? <div className="title-screen">
       <WinterCity />
       <section className="title-panel" hidden={!!menu}>
-        <div className="eyebrow">LAST LIGHT　 /　 CHAPTER 01</div>
+        <div className="eyebrow">LAST LIGHT　 /　 CHAPTER 01　·　{CONTENT_VERSION}</div>
         <h1>雪停之前</h1>
         <p>一座城，五个同伴，和一盏为你留着的灯。</p>
         <nav>
@@ -231,30 +257,28 @@ export function GameScene() {
       </section>
     </div> : <>
       <section onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{
-        if(e.pointerType==='mouse' && (e.button===0 || e.button===2)) attackWith(e.button===2?'ranged':'melee')
+        if(ready && !menu && e.pointerType==='mouse' && (e.button===0 || e.button===2)) attackWith(e.button===2?'ranged':'melee')
       }} className={`viewport ${settings.showWorldLabels ? '' : 'labels-hidden'} ${shock ? 'quake' : ''}`}>
-        <Canvas shadows dpr={[1, 1.25]} camera={{ position: [0, 11, 9], fov: 42 }}
-          frameloop={state.paused ? 'demand' : 'always'}
-          fallback={<div>3D 场景暂时无法加载，请刷新页面重试。</div>}>
-          <color attach="background" args={['#18303a']} />
-          {!snapshot.ward && <fog attach="fog" args={['#233f49', 16, 35]} />}
-          <ambientLight intensity={dark?.18:.55} color="#c0dae5" />
-          <directionalLight castShadow position={[-6, 12, 5]} intensity={dark?.14:night ? .31 : storm||expedition ? .64 : 1.8} color={storm||expedition ? '#a9d1e7' : '#ffe6c0'}
-            shadow-mapSize={[1024, 1024]} shadow-camera-left={-17} shadow-camera-right={17}
-            shadow-camera-top={15} shadow-camera-bottom={-15} shadow-normalBias={0.025} />
-          <hemisphereLight intensity={dark?.18:night ? .4 : .8} color="#d1e8e6" groundColor="#203b43" />
-          {snapshot.mode === 'district' ? <DistrictWorld snapshot={snapshot} /> : <LogisticsWorld snapshot={snapshot} />}
-          <FollowCamera target={snapshot.player.point} ward={snapshot.ward} />
-          {!settings.reducedMotion && !snapshot.room && <Sparkles key={storm ? 'storm' : 'mist'} count={storm ? 640 : 95} scale={[36, 8, 26]} size={2} speed={storm ? 1.3 : .2} color="#d7e8dd" />}
-        </Canvas>
+        <StageBoundary onFail={()=>{setUnloaded(true);pause()}}>
+          <Suspense fallback={null}>
+            <Stage session={session} snapshot={snapshot} settings={settings} paused={state.paused||!!menu||!!state.currentEvent}
+              strike={strikes.current} onReady={onReady}/>
+          </Suspense>
+        </StageBoundary>
+        {!ready&&<div className="stage-loading">正在抵达 · {getLocation(state)}</div>}
       </section>
+      {unloaded&&<div className="backdrop stage-message" role="alert"><section className="panel">
+        <h2>场景未能加载</h2><p>已暂停。请检查网络或离线缓存，重新载入后选择继续游玩。</p>
+        <button onClick={()=>location.reload()}>重新载入</button>
+      </section></div>}
       {shock && <div className="flash" />}
-      <aside className={`hud${state.phase==='summary'?' epilogue':''}${fighting?' field':''}${field.hurt?' struck':''}`} hidden={!!menu || state.paused || !!state.currentEvent}>
+      <aside className={`hud${state.phase==='summary'?' epilogue':''}${fighting?' field':''}${field.hurt?' struck':''}`} hidden={!ready || !!menu || state.paused || !!state.currentEvent}>
         <header>
           <section className="objective">
             <div className="eyebrow">{formatGameTime(state.clock)}　/　{getLocation(state)}</div>
             <strong>{roomHint(state)}{compass && <em> · {compass}</em>}</strong>
-            <div className="readout"><output className="survey">东 {Math.round(pos.x)}　南 {Math.round(pos.y)}</output>　{weather(state)}　伤势 {state.player.injury}</div>
+            <div className="readout"><output className="survey">东 {Math.round(pos.x)}　南 {Math.round(pos.y)}</output>　{weather(state)}　伤势 {state.player.injury}
+              {silent?' · 音频不可用':!settings.volume?' · 静音':''}</div>
             <small>食物 {Math.round(inventory.food)}　水 {Math.round(inventory.water)}　药品 {inventory.medicine}　燃料 {Math.round(inventory.fuel)}　弹药 {inventory.ammunition}</small>
           </section>
           <nav>{state.flags.gateSealed && <button disabled={inCombat(state)} onClick={() => {keys.current.clear(); setMenu('ledger')}}>账本{state.settlement.population>state.settlement.capacity?' !':''}</button>}{state.mode === 'district' && !snapshot.yard && <button disabled={!!state.enemies.length || state.district.searchUntil !== null}
@@ -295,7 +319,7 @@ export function GameScene() {
         </footer>
         <TouchControls onDirection={direction} onInteract={act} onMelee={() => attackWith('melee')} onRanged={() => attackWith('ranged')} />
       </aside>
-      {!menu && ( !state.player.alive ? <DefeatPanel district={state.mode === 'district'} onLoad={() => setMenu('load')} onRetreat={() => apply(retreatAfterDefeat(latest.current))} /> :
+      {!menu && !unloaded && ( !state.player.alive ? <DefeatPanel district={state.mode === 'district'} onLoad={() => setMenu('load')} onRetreat={() => apply(retreatAfterDefeat(latest.current))} /> :
         state.paused ? <div className="backdrop"><section role="dialog" className="panel">
           <div className="eyebrow">{formatGameTime(state.clock)}　/　{getLocation(state)}</div>
           <h2>{state.pausedBy === 'visibility' ? '中断已暂停' : '已暂停'}</h2>

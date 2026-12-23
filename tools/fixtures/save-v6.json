@@ -1,0 +1,1389 @@
+{
+  "schemaVersion": 6,
+  "contentVersion": "0.6.0",
+  "worldSeed": "2756193205-2435462016-1065785674-2387748611",
+  "savedAt": 1798052168525,
+  "state": {
+    "schemaVersion": 6,
+    "contentVersion": "0.6.0",
+    "worldSeed": "2756193205-2435462016-1065785674-2387748611",
+    "finale": {
+      "plan": "raid.defend",
+      "live": true,
+      "started": 9720,
+      "remaining": 14.38220000002093,
+      "gate": 0,
+      "stage": 1,
+      "result": null,
+      "damage": 0,
+      "shots": 1,
+      "medicine": 0,
+      "outageUntil": 0,
+      "injuries": [],
+      "expense": "",
+      "hostile": false,
+      "reviews": []
+    },
+    "field": {
+      "task": null,
+      "noise": 2,
+      "decay": 9.433300000001509,
+      "cooldown": 0,
+      "support": 0.5333000000015091,
+      "moving": 0,
+      "down": 0,
+      "companionDown": 0,
+      "flash": 0,
+      "hurt": 0,
+      "muzzle": 0,
+      "target": {
+        "x": 835,
+        "y": 1030
+      },
+      "pursuit": false,
+      "cleared": [
+        "region.logistics.tollgate",
+        "region.logistics.warehouse",
+        "region.logistics.workshop",
+        "region.logistics.raider_camp",
+        "region.logistics.parking"
+      ],
+      "broken": [],
+      "trips": 1,
+      "receipts": [
+        {
+          "region": "logistics",
+          "trip": 1,
+          "result": "撤离",
+          "cargo": {
+            "food": 8,
+            "water": 3,
+            "fuel": 4,
+            "medicine": 1,
+            "materials": 11,
+            "power": 0,
+            "ammunition": 3
+          },
+          "loot": {
+            "food": 6,
+            "water": 0,
+            "fuel": 3,
+            "medicine": 0,
+            "materials": 7,
+            "power": 0,
+            "ammunition": 1
+          },
+          "minutes": 15,
+          "summary": "东部物流区 · 撤离 · 房车 · 15 分钟 · 带回 21.3 负重 · 司机获救 · 已完成目标",
+          "signed": true
+        }
+      ],
+      "remaining": {},
+      "breach": 0,
+      "delay": false
+    },
+    "shelter": {
+      "response": "reply",
+      "companion": "eve",
+      "order": "guard",
+      "patients": [
+        {
+          "injury": 0,
+          "treatedAt": 4
+        },
+        {
+          "injury": 0,
+          "treatedAt": 5
+        }
+      ],
+      "history": {
+        "sela": [
+          "护契生效，随你核对地堡预警。",
+          "第 0 天 · 从维护通道折返，与你一起封住内门。"
+        ],
+        "eve": [
+          "第 2 天 · 伊芙听见回应，按灯光向地堡靠近。",
+          "第 3 天 · 带周岚和陈川抵达门外，等待你的决定。",
+          "第 3 天 · 你为我们开了门。我会留下照护，并标出净水旁路。",
+          "第 3 天 · 在值班台接替外勤。",
+          "第 5 天 · 东部物流区 · 撤离 · 房车 · 15 分钟 · 带回 21.3 负重 · 司机获救 · 已完成目标"
+        ],
+        "lin_zhixia": [
+          "第 1 天 · 你替她完成交班，林知夏来堡内轮诊。",
+          "第 3 天 · 为周岚换药，伤势降至 1。",
+          "第 4 天 · 为周岚换药，伤势降至 0。",
+          "第 5 天 · 为陈川换药，伤势降至 0。"
+        ],
+        "xu_xingyao": [
+          "第 1 天 · 你帮忙运回工具，许星遥开始检修设备。",
+          "第 3 天 · 修复了发电机，省下两份建材。",
+          "第 3 天 · 复用线束，省下两份建材，房车可以启动了。"
+        ]
+      },
+      "rates": {
+        "food": 2.883580555555193,
+        "water": 0.3971277777764546,
+        "power": 1.730148333333099,
+        "fuel": 0.5767161111110749,
+        "filtered": 0,
+        "generated": 3.460296666666198,
+        "aidFood": 0,
+        "aidWater": 0,
+        "installation": 0,
+        "transit": 0
+      },
+      "reports": [
+        {
+          "food": 4.9999999999999805,
+          "water": 2.602872222223545,
+          "power": 2.999999999999985,
+          "fuel": 1.0000000000000013,
+          "filtered": 0,
+          "generated": 5.99999999999997,
+          "aidFood": 0,
+          "aidWater": 0,
+          "installation": 0,
+          "transit": 0,
+          "day": 6,
+          "medicine": 0,
+          "notes": [
+            "净水停产"
+          ],
+          "text": "第 6 天 06:00 日报 · 食物 −5.0　净水 −2.6 / +0.0　电力 −3.0 / +6.0　燃料 −1.0　治疗用药 0　净水停产"
+        },
+        {
+          "food": 5.000000000000187,
+          "water": 3.31805250000141,
+          "power": 3.000000000000129,
+          "fuel": 1.0000000000000002,
+          "filtered": 0,
+          "generated": 6.000000000000258,
+          "aidFood": 0,
+          "aidWater": 0,
+          "installation": 0,
+          "transit": 3,
+          "day": 5,
+          "medicine": 1,
+          "notes": [
+            "夜间换药 · 陈川",
+            "净水停产",
+            "补给短缺",
+            "交通另耗燃料 3"
+          ],
+          "text": "第 5 天 06:00 日报 · 食物 −5.0　净水 −3.3 / +0.0　电力 −3.0 / +6.0　燃料 −1.0　治疗用药 1　夜间换药 · 陈川 · 净水停产 · 补给短缺 · 交通另耗燃料 3"
+        },
+        {
+          "food": 5.015280833332854,
+          "water": 5.015280833332854,
+          "power": 2.7909091666664314,
+          "fuel": 0.9441919444443638,
+          "filtered": 0,
+          "generated": 5.665151666666196,
+          "aidFood": 6,
+          "aidWater": 3,
+          "installation": 2,
+          "transit": 0,
+          "day": 4,
+          "medicine": 2,
+          "notes": [
+            "夜间换药 · 周岚",
+            "净水停产",
+            "另发救援配给 · 食物 −6.0，水 −3.0",
+            "设备安装另耗电 2"
+          ],
+          "text": "第 4 天 06:00 日报 · 食物 −5.0　净水 −5.0 / +0.0　电力 −2.8 / +5.7　燃料 −0.9　治疗用药 2　夜间换药 · 周岚 · 净水停产 · 另发救援配给 · 食物 −6.0，水 −3.0 · 设备安装另耗电 2"
+        },
+        {
+          "food": 2,
+          "water": 4,
+          "power": 0,
+          "fuel": 0,
+          "filtered": 0,
+          "generated": 0,
+          "aidFood": 0,
+          "aidWater": 0,
+          "installation": 0,
+          "transit": 0,
+          "day": 3,
+          "medicine": 0,
+          "notes": [
+            "两名伤员抵达门外",
+            "停电",
+            "净水停产"
+          ],
+          "text": "第 3 天 06:00 日报 · 食物 −2.0　净水 −4.0 / +0.0　电力 −0.0 / +0.0　燃料 −0.0　治疗用药 0　两名伤员抵达门外 · 停电 · 净水停产"
+        },
+        {
+          "food": 2.000000000000004,
+          "water": 2.000000000000004,
+          "power": 0,
+          "fuel": 0,
+          "filtered": 0,
+          "generated": 0,
+          "aidFood": 0,
+          "aidWater": 0,
+          "installation": 0,
+          "transit": 0,
+          "day": 2,
+          "medicine": 0,
+          "notes": [
+            "水站求救，今日可回电",
+            "停电",
+            "净水停产"
+          ],
+          "text": "第 2 天 06:00 日报 · 食物 −2.0　净水 −2.0 / +0.0　电力 −0.0 / +0.0　燃料 −0.0　治疗用药 0　水站求救，今日可回电 · 停电 · 净水停产"
+        },
+        {
+          "food": 2.5,
+          "water": 2.5,
+          "power": 0,
+          "fuel": 0,
+          "filtered": 0,
+          "generated": 0,
+          "aidFood": 0,
+          "aidWater": 0,
+          "installation": 0,
+          "transit": 0,
+          "day": 1,
+          "medicine": 0,
+          "notes": [
+            "停电",
+            "净水停产"
+          ],
+          "text": "第 1 天 06:00 日报 · 食物 −2.5　净水 −2.5 / +0.0　电力 −0.0 / +0.0　燃料 −0.0　治疗用药 0　停电 · 净水停产"
+        }
+      ],
+      "needs": {
+        "hunger": 0,
+        "thirst": 88.70346111110518,
+        "fatigue": 2.301483333331586,
+        "stress": 7.524734666652605
+      },
+      "lastGuard": null
+    },
+    "district": {
+      "room": null,
+      "searched": [
+        "factory",
+        "garage"
+      ],
+      "taken": [
+        "factory",
+        "garage"
+      ],
+      "searchUntil": null,
+      "roads": [
+        "street.courtyard",
+        "street.home",
+        "service.bunker",
+        "service.ramp",
+        "street.shops",
+        "street.shortcut",
+        "street.central",
+        "avenue.east",
+        "ring.south",
+        "service.grid"
+      ],
+      "night": "sealed",
+      "calledAt": 2.1592000000953706,
+      "bag": {
+        "food": 0,
+        "water": 0,
+        "medicine": 0,
+        "materials": 0
+      },
+      "loss": {
+        "food": 0,
+        "water": 4,
+        "power": 12,
+        "injury": 2
+      },
+      "medicineUsed": 0
+    },
+    "phase": "raid",
+    "prepDay": 0,
+    "money": 70,
+    "bunkerUpgrades": {
+      "medical": true,
+      "workshop": false,
+      "water": false,
+      "gate": true
+    },
+    "pausedBy": "visibility",
+    "clock": {
+      "absoluteMinutes": 9830.471199999916,
+      "day": 6,
+      "minuteOfDay": 1190.4711999999163,
+      "timeScale": 4
+    },
+    "mode": "district",
+    "paused": true,
+    "player": {
+      "id": "player",
+      "name": "主角",
+      "role": "地堡继承人",
+      "position": {
+        "x": 835,
+        "y": 826.1387999999996
+      },
+      "health": 64.3640990000051,
+      "maxHealth": 100,
+      "stamina": 100,
+      "cold": 2.915212222220009,
+      "injury": 0,
+      "joined": false,
+      "recruitable": false,
+      "controller": "human",
+      "alive": true,
+      "active": true
+    },
+    "party": [
+      {
+        "id": "eve",
+        "name": "伊芙",
+        "role": "旧水站队领队",
+        "position": {
+          "x": 804.936957246537,
+          "y": 835.6616259958671
+        },
+        "health": 80,
+        "maxHealth": 80,
+        "stamina": 100,
+        "cold": 10.839522222219808,
+        "injury": 0,
+        "joined": true,
+        "recruitable": true,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      }
+    ],
+    "characters": [
+      {
+        "id": "porter",
+        "name": "车库值守员",
+        "role": "受伤的值守员",
+        "position": {
+          "x": 673,
+          "y": 574
+        },
+        "health": 36,
+        "maxHealth": 100,
+        "stamina": 100,
+        "cold": 0,
+        "injury": 2,
+        "joined": false,
+        "recruitable": false,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      },
+      {
+        "id": "sela",
+        "name": "塞拉",
+        "role": "护契侍女",
+        "position": {
+          "x": 217.6450000000006,
+          "y": 118.30819999999983
+        },
+        "health": 110,
+        "maxHealth": 110,
+        "stamina": 100,
+        "cold": 0,
+        "injury": 0,
+        "joined": true,
+        "recruitable": true,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      },
+      {
+        "id": "eve",
+        "name": "伊芙",
+        "role": "旧水站队领队",
+        "position": {
+          "x": 804.936957246537,
+          "y": 835.6616259958671
+        },
+        "health": 80,
+        "maxHealth": 80,
+        "stamina": 100,
+        "cold": 10.839522222219808,
+        "injury": 0,
+        "joined": true,
+        "recruitable": true,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      },
+      {
+        "id": "lin_zhixia",
+        "name": "林知夏",
+        "role": "外科医生",
+        "position": {
+          "x": 1300,
+          "y": 325
+        },
+        "health": 90,
+        "maxHealth": 90,
+        "stamina": 100,
+        "cold": 0,
+        "injury": 0,
+        "joined": true,
+        "recruitable": false,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      },
+      {
+        "id": "xu_xingyao",
+        "name": "许星遥",
+        "role": "机械工程师",
+        "position": {
+          "x": 1435,
+          "y": 715
+        },
+        "health": 90,
+        "maxHealth": 90,
+        "stamina": 100,
+        "cold": 0,
+        "injury": 0,
+        "joined": true,
+        "recruitable": false,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      },
+      {
+        "id": "martha_cafe",
+        "name": "玛莎",
+        "role": "咖啡厅老板",
+        "position": {
+          "x": 1210.3900071191913,
+          "y": 544.3202317842596
+        },
+        "health": 75,
+        "maxHealth": 75,
+        "stamina": 100,
+        "cold": 0,
+        "injury": 0,
+        "joined": false,
+        "recruitable": true,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      },
+      {
+        "id": "raider_scout",
+        "name": "流寇观察员",
+        "role": "流寇",
+        "position": {
+          "x": 1480,
+          "y": 165
+        },
+        "health": 70,
+        "maxHealth": 70,
+        "stamina": 100,
+        "cold": 0,
+        "injury": 0,
+        "joined": false,
+        "recruitable": false,
+        "controller": "npc-ai",
+        "alive": true,
+        "active": true
+      }
+    ],
+    "enemies": [
+      {
+        "id": "gate-0",
+        "kind": "流寇",
+        "role": "流寇",
+        "name": "流寇",
+        "position": {
+          "x": 883.0403892031707,
+          "y": 1012.879222996742
+        },
+        "health": 50,
+        "maxHealth": 70,
+        "injury": 0,
+        "alert": 100,
+        "speed": 85,
+        "damage": 14,
+        "attackCooldown": 0.6000000000014551,
+        "stamina": 100,
+        "cold": 0,
+        "controller": "npc-ai",
+        "alive": true,
+        "joined": false,
+        "recruitable": false,
+        "active": true,
+        "hit": 0,
+        "weak": 0,
+        "facing": {
+          "x": 835,
+          "y": 826.1387999999996
+        }
+      },
+      {
+        "id": "gate-1",
+        "kind": "流寇",
+        "role": "流寇",
+        "name": "流寇",
+        "position": {
+          "x": 937.0624458404269,
+          "y": 1048.9375541595728
+        },
+        "health": 70,
+        "maxHealth": 70,
+        "injury": 0,
+        "alert": 100,
+        "speed": 85,
+        "damage": 14,
+        "attackCooldown": 1.300000000001455,
+        "stamina": 100,
+        "cold": 0,
+        "controller": "npc-ai",
+        "alive": true,
+        "joined": false,
+        "recruitable": false,
+        "active": true,
+        "facing": {
+          "x": 835,
+          "y": 826.1387999999996
+        },
+        "hit": 0,
+        "weak": 0
+      }
+    ],
+    "buildings": [
+      {
+        "id": "district.bunker",
+        "name": "地堡",
+        "kind": "bunker",
+        "position": {
+          "x": 835,
+          "y": 650
+        },
+        "open": true,
+        "looted": false,
+        "repaired": true
+      },
+      {
+        "id": "district.garage",
+        "name": "地下车库",
+        "kind": "garage",
+        "position": {
+          "x": 650,
+          "y": 590
+        },
+        "open": true,
+        "looted": false,
+        "repaired": true
+      },
+      {
+        "id": "district.pharmacy",
+        "name": "商街药店",
+        "kind": "pharmacy",
+        "position": {
+          "x": 650,
+          "y": 400
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.substation",
+        "name": "变电站",
+        "kind": "substation",
+        "position": {
+          "x": 1180,
+          "y": 1000
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.water_station",
+        "name": "河岸水站",
+        "kind": "water",
+        "position": {
+          "x": 220,
+          "y": 250
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.property_center",
+        "name": "物业中心",
+        "kind": "property",
+        "position": {
+          "x": 400,
+          "y": 400
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.residential_tower_a",
+        "name": "住宅楼",
+        "kind": "tower",
+        "position": {
+          "x": 400,
+          "y": 625
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.cafe",
+        "name": "咖啡厅",
+        "kind": "cafe",
+        "position": {
+          "x": 1190,
+          "y": 465
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.gas_station",
+        "name": "加油站",
+        "kind": "gas",
+        "position": {
+          "x": 995,
+          "y": 650
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.factory",
+        "name": "维修厂",
+        "kind": "factory",
+        "position": {
+          "x": 1420,
+          "y": 650
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.hospital",
+        "name": "社区医院",
+        "kind": "hospital",
+        "position": {
+          "x": 1225,
+          "y": 270
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.highway_checkpoint",
+        "name": "环线检查站",
+        "kind": "checkpoint",
+        "position": {
+          "x": 1525,
+          "y": 110
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      },
+      {
+        "id": "district.supermarket",
+        "name": "社区超市",
+        "kind": "supermarket",
+        "position": {
+          "x": 1010,
+          "y": 460
+        },
+        "open": true,
+        "looted": false,
+        "repaired": false
+      }
+    ],
+    "inactiveBuildings": [
+      {
+        "id": "region.logistics.entrance",
+        "name": "物流区入口",
+        "kind": "entrance",
+        "position": {
+          "x": 90,
+          "y": 420
+        },
+        "open": true,
+        "looted": false,
+        "repaired": true
+      },
+      {
+        "id": "region.logistics.tollgate",
+        "name": "堵塞收费站",
+        "kind": "logistics",
+        "position": {
+          "x": 170,
+          "y": 420
+        },
+        "open": true,
+        "looted": true,
+        "repaired": true
+      },
+      {
+        "id": "region.logistics.warehouse",
+        "name": "物流仓库",
+        "kind": "warehouse",
+        "position": {
+          "x": 500,
+          "y": 220
+        },
+        "open": true,
+        "looted": true,
+        "repaired": true
+      },
+      {
+        "id": "region.logistics.workshop",
+        "name": "维修车间",
+        "kind": "workshop",
+        "position": {
+          "x": 500,
+          "y": 700
+        },
+        "open": true,
+        "looted": true,
+        "repaired": true
+      },
+      {
+        "id": "region.logistics.raider_camp",
+        "name": "流寇营地",
+        "kind": "raider_camp",
+        "position": {
+          "x": 900,
+          "y": 380
+        },
+        "open": true,
+        "looted": true,
+        "repaired": true
+      },
+      {
+        "id": "region.logistics.parking",
+        "name": "房车停车场",
+        "kind": "parking",
+        "position": {
+          "x": 1200,
+          "y": 700
+        },
+        "open": true,
+        "looted": true,
+        "repaired": true
+      },
+      {
+        "id": "region.logistics.exit",
+        "name": "撤离点",
+        "kind": "exit",
+        "position": {
+          "x": 1400,
+          "y": 180
+        },
+        "open": true,
+        "looted": false,
+        "repaired": true
+      }
+    ],
+    "explored": [
+      "district.bunker",
+      "district.garage",
+      "district.gas_station",
+      "district.cafe",
+      "district.hospital",
+      "district.factory",
+      "district.highway_checkpoint",
+      "region.logistics.entrance",
+      "region.logistics.tollgate",
+      "region.logistics.warehouse",
+      "region.logistics.workshop",
+      "region.logistics.raider_camp",
+      "region.logistics.parking"
+    ],
+    "reportStart": {
+      "food": 21.318052500002008,
+      "water": 0.3971277777764546,
+      "fuel": 17.47247472222104,
+      "power": 64.37424249999412,
+      "medicine": 4,
+      "materials": 4,
+      "ammunition": 7
+    },
+    "resources": {
+      "food": 18.43447194444617,
+      "water": 0,
+      "fuel": 16.895758611109763,
+      "power": 66.10439083333438,
+      "medicine": 4,
+      "materials": 4,
+      "ammunition": 6
+    },
+    "settlement": {
+      "population": 5,
+      "capacity": 5,
+      "morale": 53.1633645000025,
+      "trust": 53,
+      "threat": 1,
+      "security": 53.98131499999995
+    },
+    "flags": {
+      "signal": true,
+      "eveContact": true,
+      "eveAccepted": true,
+      "eveAided": false,
+      "eveOutside": false,
+      "eveRefused": false,
+      "vehicleRepaired": true,
+      "vehicleUnavailable": false,
+      "linFound": true,
+      "xuFound": true,
+      "driverRescued": true,
+      "raidDone": false,
+      "completed": false,
+      "warehouseLooted": true,
+      "workshopCleared": true,
+      "raiderCampResolved": true,
+      "shelterSettled": true,
+      "returnPending": false,
+      "act2ChoiceMade": false,
+      "prepBunkerInspected": false,
+      "prepGeneratorRepaired": false,
+      "prepWaterRepaired": false,
+      "prepStorageExpanded": true,
+      "prepRouteChecked": false,
+      "prepMedicineReady": false,
+      "prepFoodReady": false,
+      "prepSignalIgnored": true,
+      "prepGateReinforced": false,
+      "prepContactEscorted": false,
+      "prepared-7": true,
+      "labRumor": true,
+      "districtDirectory": true,
+      "prepared-6": true,
+      "prepared-5": true,
+      "prepared-4": true,
+      "contactTrustReduced": true,
+      "prepared-3": true,
+      "prepared-2": true,
+      "vehicleDeferred": true,
+      "prepared-1": true,
+      "nightWatch": true,
+      "prepComplete": true,
+      "disasterStarted": true,
+      "gridOnline": true,
+      "reserveWater": false,
+      "gateSealed": true,
+      "linDeclined": false,
+      "xuDeclined": false,
+      "camped": true,
+      "vehicleInspected": true,
+      "raiderHostile": false,
+      "driverRoute": true,
+      "tracking": false
+    },
+    "objective": "守在横闩旁，挡住来敌 · J 近战 / K 射击",
+    "currentEvent": null,
+    "eventLog": [
+      {
+        "id": "7792-80",
+        "text": "伊芙命中流寇 −20",
+        "time": 9828.204399999922,
+        "kind": "success"
+      },
+      {
+        "id": "7791-80",
+        "text": "外门已破！避开红色火线。",
+        "time": 9828.071199999922,
+        "kind": "danger"
+      },
+      {
+        "id": "7080-80",
+        "text": "守在横闩旁，挡住来敌 · J 近战 / K 射击",
+        "time": 9733.274800000076,
+        "kind": "info"
+      },
+      {
+        "id": "7020-80",
+        "text": "已中止，未扣物资。",
+        "time": 9725.235199999992,
+        "kind": "info"
+      },
+      {
+        "id": "6963-80",
+        "text": "来敌正在撬门。移动、受击或 X 可中断操作。",
+        "time": 9720,
+        "kind": "warning"
+      },
+      {
+        "id": "6961-80",
+        "text": "第 6 天 06:00 日报 · 食物 −5.0　净水 −2.6 / +0.0　电力 −3.0 / +6.0　燃料 −1.0　治疗用药 0　净水停产",
+        "time": 9000,
+        "kind": "info"
+      },
+      {
+        "id": "6956-80",
+        "text": "地堡升级完成：gate。",
+        "time": 8265.611999999619,
+        "kind": "success"
+      },
+      {
+        "id": "6953-80",
+        "text": "远征清点完成，物资已入库。",
+        "time": 8250.372799999619,
+        "kind": "success"
+      },
+      {
+        "id": "6921-80",
+        "text": "东部物流区 · 撤离 · 房车 · 15 分钟 · 带回 21.3 负重 · 司机获救 · 已完成目标",
+        "time": 8232.966799999716,
+        "kind": "info"
+      },
+      {
+        "id": "6920-80",
+        "text": "已中止，未扣物资。",
+        "time": 8232.966799999716,
+        "kind": "info"
+      },
+      {
+        "id": "6920-80",
+        "text": "搜索备用箱中 · 移动或取消可中断",
+        "time": 8232.966799999716,
+        "kind": "info"
+      },
+      {
+        "id": "6551-80",
+        "text": "第 5 天 06:00 日报 · 食物 −5.0　净水 −3.3 / +0.0　电力 −3.0 / +6.0　燃料 −1.0　治疗用药 1　夜间换药 · 陈川 · 净水停产 · 补给短缺 · 交通另耗燃料 3",
+        "time": 7560,
+        "kind": "info"
+      },
+      {
+        "id": "6550-79",
+        "text": "司机获救，给了你实验区内线路图 · 前往撤离点",
+        "time": 7487.205999999854,
+        "kind": "success"
+      },
+      {
+        "id": "6286-78",
+        "text": "绕开营地火线 · 前往房车停车场",
+        "time": 7454.305200000211,
+        "kind": "success"
+      },
+      {
+        "id": "5994-77",
+        "text": "警戒封锁 · 绕路多用两小时。",
+        "time": 7299.54480000047,
+        "kind": "warning"
+      },
+      {
+        "id": "5994-76",
+        "text": "带走车间零件 · 前往流寇营地",
+        "time": 7299.54480000047,
+        "kind": "success"
+      },
+      {
+        "id": "5798-75",
+        "text": "仓库补给已装包 · 前往维修车间",
+        "time": 7286.078400000451,
+        "kind": "success"
+      },
+      {
+        "id": "5590-74",
+        "text": "主角命中灰壳犬 −24 · 逃走",
+        "time": 7258.346000000413,
+        "kind": "success"
+      },
+      {
+        "id": "5576-73",
+        "text": "目标在掩体后或超出攻击距离。",
+        "time": 7256.612800000411,
+        "kind": "info"
+      },
+      {
+        "id": "5576-72",
+        "text": "伊芙命中灰壳犬 −20",
+        "time": 7256.612800000411,
+        "kind": "success"
+      },
+      {
+        "id": "5562-71",
+        "text": "目标在掩体后或超出攻击距离。",
+        "time": 7254.7460000004085,
+        "kind": "info"
+      },
+      {
+        "id": "5557-70",
+        "text": "侧巷有犬吠！",
+        "time": 7254.0796000004075,
+        "kind": "warning"
+      },
+      {
+        "id": "5200-69",
+        "text": "主角命中灰壳犬 −24 · 逃走",
+        "time": 7206.481600000342,
+        "kind": "success"
+      },
+      {
+        "id": "5197-68",
+        "text": "伊芙命中灰壳犬 −20",
+        "time": 7206.214800000342,
+        "kind": "success"
+      },
+      {
+        "id": "5196-67",
+        "text": "侧巷有犬吠！",
+        "time": 7206.0816000003415,
+        "kind": "warning"
+      },
+      {
+        "id": "4950-66",
+        "text": "主角命中灰壳犬 −24 · 逃走",
+        "time": 7173.416000000297,
+        "kind": "success"
+      },
+      {
+        "id": "4937-65",
+        "text": "伊芙命中灰壳犬 −20",
+        "time": 7171.816400000294,
+        "kind": "success"
+      },
+      {
+        "id": "4923-64",
+        "text": "主角命中灰壳犬 −24 · 逃走",
+        "time": 7169.949600000292,
+        "kind": "success"
+      },
+      {
+        "id": "4902-63",
+        "text": "伊芙命中灰壳犬 −20 · 逃走",
+        "time": 7167.283200000288,
+        "kind": "success"
+      },
+      {
+        "id": "4895-62",
+        "text": "主角命中灰壳犬 −24",
+        "time": 7166.349600000287,
+        "kind": "success"
+      },
+      {
+        "id": "4886-61",
+        "text": "强光逼退犬群 4 秒。",
+        "time": 7165.232400000381,
+        "kind": "info"
+      },
+      {
+        "id": "4884-60",
+        "text": "灰壳犬击中主角 −12",
+        "time": 7164.766000000381,
+        "kind": "danger"
+      },
+      {
+        "id": "4869-59",
+        "text": "伊芙命中灰壳犬 −12",
+        "time": 7162.765600000378,
+        "kind": "success"
+      },
+      {
+        "id": "4835-58",
+        "text": "伊芙命中灰壳犬 −20",
+        "time": 7158.232800000372,
+        "kind": "success"
+      },
+      {
+        "id": "4834-57",
+        "text": "前方有动静。利用蓝灰货箱挡住攻击，脱离火线后按 R 撤回。",
+        "time": 7158.074800000277,
+        "kind": "warning"
+      },
+      {
+        "id": "4520-56",
+        "text": "道路已经打通 · 前往物流仓库",
+        "time": 6896.8528000001525,
+        "kind": "success"
+      },
+      {
+        "id": "4519-55",
+        "text": "沿路标前进，已清点的地点不会补货 · 前往堵塞收费站",
+        "time": 6896.8528000001525,
+        "kind": "success"
+      },
+      {
+        "id": "4518-54",
+        "text": "东部物流区 · 房车抵达，燃料 −3",
+        "time": 6881.8528000001525,
+        "kind": "info"
+      },
+      {
+        "id": "4517-53",
+        "text": "你在地堡休息了 6 个游戏小时，世界没有停下来。",
+        "time": 6881.8528000001525,
+        "kind": "info"
+      },
+      {
+        "id": "4515-52",
+        "text": "你在地堡休息了 6 个游戏小时，世界没有停下来。",
+        "time": 6521.8528000001525,
+        "kind": "info"
+      },
+      {
+        "id": "3898-51",
+        "text": "第 4 天 06:00 日报 · 食物 −5.0　净水 −5.0 / +0.0　电力 −2.8 / +5.7　燃料 −0.9　治疗用药 2　夜间换药 · 周岚 · 净水停产 · 另发救援配给 · 食物 −6.0，水 −3.0 · 设备安装另耗电 2",
+        "time": 6120,
+        "kind": "info"
+      },
+      {
+        "id": "3894-50",
+        "text": "入库 · 建材",
+        "time": 5106.709200000407,
+        "kind": "info"
+      },
+      {
+        "id": "3711-49",
+        "text": "走出地下车库，回到街道。",
+        "time": 5093.97640000039,
+        "kind": "info"
+      },
+      {
+        "id": "3572-48",
+        "text": "背包 · 建材 +3，回地堡可入库。",
+        "time": 5084.509600000377,
+        "kind": "success"
+      },
+      {
+        "id": "3564-47",
+        "text": "记录了底盘损伤，夜间可用手摇绞盘",
+        "time": 5083.443200000375,
+        "kind": "success"
+      },
+      {
+        "id": "3488-46",
+        "text": "调查中 · 移动或再次互动可取消",
+        "time": 5073.310400000361,
+        "kind": "info"
+      },
+      {
+        "id": "3336-45",
+        "text": "B1 · 地下车库 · 从南门进入",
+        "time": 5061.844000000347,
+        "kind": "info"
+      },
+      {
+        "id": "3150-44",
+        "text": "走出地堡，回到街道。",
+        "time": 5049.044400000329,
+        "kind": "info"
+      },
+      {
+        "id": "2986-43",
+        "text": "伊芙已接替外勤。",
+        "time": 5035.363600000122,
+        "kind": "success"
+      },
+      {
+        "id": "2984-42",
+        "text": "线路修好，出发前检查燃料。",
+        "time": 5030.363600000122,
+        "kind": "success"
+      },
+      {
+        "id": "2982-41",
+        "text": "医疗室启用，供电时每天为一人换药。",
+        "time": 4940.363600000122,
+        "kind": "success"
+      },
+      {
+        "id": "2980-40",
+        "text": "电路接通。燃料与蓄电可在账本核对。",
+        "time": 4820.363600000122,
+        "kind": "success"
+      },
+      {
+        "id": "2881-39",
+        "text": "周岚已换药，伤势 1。",
+        "time": 4753.540400000113,
+        "kind": "success"
+      },
+      {
+        "id": "2879-38",
+        "text": "门厅加了临时床。陈川不用再坐着睡了。",
+        "time": 4723.540400000113,
+        "kind": "success"
+      },
+      {
+        "id": "2749-37",
+        "text": "地堡 · 医疗与值班室 · 从南门进入",
+        "time": 4698.2740000000995,
+        "kind": "info"
+      },
+      {
+        "id": "2736-36",
+        "text": "第 3 天 · 你为我们开了门。我会留下照护，并标出净水旁路。",
+        "time": 4681.634000000193,
+        "kind": "success"
+      },
+      {
+        "id": "2723-35",
+        "text": "第 3 天 06:00 日报 · 食物 −2.0　净水 −4.0 / +0.0　电力 −0.0 / +0.0　燃料 −0.0　治疗用药 0　两名伤员抵达门外 · 停电 · 净水停产",
+        "time": 4680,
+        "kind": "info"
+      },
+      {
+        "id": "2719-34",
+        "text": "伊芙听见回应，按灯光向地堡靠近。",
+        "time": 3255,
+        "kind": "success"
+      },
+      {
+        "id": "2717-33",
+        "text": "第 2 天 06:00 日报 · 食物 −2.0　净水 −2.0 / +0.0　电力 −0.0 / +0.0　燃料 −0.0　治疗用药 0　水站求救，今日可回电 · 停电 · 净水停产",
+        "time": 3240,
+        "kind": "info"
+      },
+      {
+        "id": "2713-32",
+        "text": "走出地堡，回到街道。",
+        "time": 2065.138000000295,
+        "kind": "info"
+      },
+      {
+        "id": "2542-31",
+        "text": "地堡 · 医疗与值班室 · 从南门进入",
+        "time": 2052.2716000002797,
+        "kind": "info"
+      },
+      {
+        "id": "2307-30",
+        "text": "你帮忙运回工具，许星遥开始检修设备。",
+        "time": 2036.3504000000858,
+        "kind": "success"
+      },
+      {
+        "id": "2305-29",
+        "text": "走出维修厂，回到街道。",
+        "time": 1976.3504000000858,
+        "kind": "info"
+      },
+      {
+        "id": "2166-28",
+        "text": "背包 · 建材 +5，回地堡可入库。",
+        "time": 1966.8844000000845,
+        "kind": "success"
+      },
+      {
+        "id": "2158-27",
+        "text": "回收绝缘工具，检修变电站更快",
+        "time": 1965.8176000000847,
+        "kind": "success"
+      },
+      {
+        "id": "2082-26",
+        "text": "调查中 · 移动或再次互动可取消",
+        "time": 1955.6848000000832,
+        "kind": "info"
+      },
+      {
+        "id": "1939-25",
+        "text": "维修厂 · 从南门进入",
+        "time": 1945.951600000084,
+        "kind": "info"
+      },
+      {
+        "id": "1646-24",
+        "text": "你替她完成交班，林知夏来堡内轮诊。",
+        "time": 1925.788000000086,
+        "kind": "success"
+      },
+      {
+        "id": "936-23",
+        "text": "灾后第一份地堡结算已经完成。",
+        "time": 1802.6336000000956,
+        "kind": "success"
+      },
+      {
+        "id": "920-22",
+        "text": "塞拉扶你进堡，内门已封。停电损失 · 食物 −0　水 −4　电 −12　受伤 +2",
+        "time": 1800,
+        "kind": "success"
+      },
+      {
+        "id": "920-21",
+        "text": "第 1 天 06:00 日报 · 食物 −2.5　净水 −2.5 / +0.0　电力 −0.0 / +0.0　燃料 −0.0　治疗用药 0　停电 · 净水停产",
+        "time": 1800,
+        "kind": "info"
+      },
+      {
+        "id": "761-20",
+        "text": "应急锁卡住了。你和塞拉轮换摇动绞盘。",
+        "time": 33.99560000000004,
+        "kind": "info"
+      },
+      {
+        "id": "539-19",
+        "text": "塞拉挡住身后的风雪。沿琥珀色灯带走。",
+        "time": 17.75880000009537,
+        "kind": "info"
+      },
+      {
+        "id": "462-18",
+        "text": "塞拉：找到你了。东口已封，跟我从车库回去。",
+        "time": 11.22560000009536,
+        "kind": "success"
+      },
+      {
+        "id": "394-17",
+        "text": "塞拉：收到！我从地堡的备用通道回来。留在路灯旁。",
+        "time": 2.1592000000953706,
+        "kind": "info"
+      },
+      {
+        "id": "381-16",
+        "text": "无线电中断。商街南侧还剩一只手摇警铃。",
+        "time": 0,
+        "kind": "warning"
+      },
+      {
+        "id": "380-15",
+        "text": "停电损失 · 食物 −0　水 −4　电 −12　受伤 +2",
+        "time": 0,
+        "kind": "danger"
+      },
+      {
+        "id": "243-14",
+        "text": "卷门已升起。值守员受了伤，药店就在北面。",
+        "time": -1037.7032000000036,
+        "kind": "success"
+      },
+      {
+        "id": "63-13",
+        "text": "今天的安排已记下，还可以继续探索。",
+        "time": -1080,
+        "kind": "success"
+      },
+      {
+        "id": "62-12",
+        "text": "第 -1 天 06:00 日报 · 净变化 食物 -2.0 / 净水 -2.0 / 电力 +6.0 / 药品 0.0 / 治疗用药 0",
+        "time": -1080,
+        "kind": "info"
+      }
+    ],
+    "expedition": null,
+    "vehicleHealth": 100,
+    "vehicleMaxHealth": 100,
+    "selectedTargetId": null,
+    "lastReportAt": 9000,
+    "step": 7809
+  }
+}

@@ -1,8 +1,8 @@
 importScripts('./precache.js')
 const prefix = 'last-light-shell-' + self.registration.scope + ':'
-const name = prefix + self.gameFiles.join('|')
+const name = prefix + self.gameVersion + ':' + self.gameFiles.join('|')
 const files = ['./', 'index.html', 'offline.html', 'manifest.webmanifest', 'pwa-icon.svg',
-  'assets/generated/characters/glb/protagonist-v1.glb', ...self.gameFiles]
+  ...self.gameFiles]
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(name).then(cache => cache.addAll(files.map(path =>
     new Request(new URL(path, self.registration.scope), { cache: 'reload' })

@@ -359,11 +359,13 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
     const version = data.schemaVersion
     const state = data.state
     const legacy = version < SAVE_SCHEMA_VERSION
-    invalid = legacy ? failure('migration', '旧档迁移失败，已保留原档') : corrupt
+    const refresh = version === 6 && (data.contentVersion === '0.6.0' ||
+      (isRecord(state) && state.contentVersion === '0.6.0'))
+    invalid = legacy || refresh ? failure('migration', '旧档迁移失败，已保留原档') : corrupt
     if (version > SAVE_SCHEMA_VERSION || (isRecord(state) && isFiniteNumber(state.schemaVersion) && state.schemaVersion > SAVE_SCHEMA_VERSION))
       return failure('future', '存档版本更高，已保留原档')
     const versions = [data.contentVersion, isRecord(state) ? state.contentVersion : undefined]
-    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0' && v !== '0.3.0' && v !== '0.4.0' && v !== '0.5.0'))
+    if (versions.some(v => isString(v) && v !== CONTENT_VERSION && v !== '0.1.0' && v !== '0.2.0' && v !== '0.3.0' && v !== '0.4.0' && v !== '0.5.0' && v !== '0.6.0'))
       return failure('future', '未知内容版本，已保留原档')
     if (!isFiniteNumber(data.savedAt) || !hasStateShape(state) ||
         versions.some(v => v !== undefined && !isString(v)) ||
@@ -380,7 +382,8 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
         .every(b => city.some(old => old.id === b.id && old.kind === b.kind)) ||
         !initialGameState.inactiveBuildings.every(b => region.some(old => old.id === b.id && old.kind === b.kind))) return invalid
     }
-    if (!legacy && (versions.some(v => v !== CONTENT_VERSION) || data.worldSeed !== state.worldSeed)) return corrupt
+    if (!legacy && (state.schemaVersion !== version || data.worldSeed !== state.worldSeed ||
+        versions.some(v => v !== (refresh ? '0.6.0' : CONTENT_VERSION)))) return invalid
     if (version===3 && (state.schemaVersion!==3 || versions.some(v=>v!=='0.3.0') || data.worldSeed!==state.worldSeed ||
         !Object.keys(initialGameState).every(k=>k==='finale'||k==='field'||k==='shelter' || Object.hasOwnProperty.call(state,k)) ||
         !validDistrict(state))) return invalid
@@ -390,15 +393,15 @@ function parse(raw: string | null, source: ReadSlot): LoadResult {
         versions.some(v=>v!=='0.5.0') || !Object.keys(initialGameState).every(k=>k==='finale'||Object.hasOwnProperty.call(state,k)))) return invalid
     if(version<5 && !['district','logistics'].includes(state.mode)) return invalid
     const upgraded={...state,schemaVersion:SAVE_SCHEMA_VERSION,contentVersion:CONTENT_VERSION}
-    const world=!legacy ? state : migrateFinale(version===5 ? upgraded : migrateField(version===4 ? migrateLedger(upgraded) :
+    const world=refresh ? upgraded : !legacy ? state : migrateFinale(version===5 ? upgraded : migrateField(version===4 ? migrateLedger(upgraded) :
       migrateShelter(version===3 ? upgraded : migrateLegacy(state))))
     if (!validWorld(world)) return invalid
     if (source.startsWith('archive') && (!world.flags.completed ||
         source.startsWith('archiveOpen')!==!!world.flags.settlementEntryOpen ||
         source.startsWith('archiveClosed')!==!!world.flags.settlementEntryClosed)) return invalid
     const message = [source === 'interrupt' ? '已恢复中断快照' : source === 'backup' ? '已从备份恢复' : '已读取存档',
-      legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', world.flags.legacyLedger?'旧账缺少一次性支出明细':'',getLocation(world)].filter(Boolean).join(' · ')
-    return { ok: true, source, state: world, savedAt: data.savedAt, migrated: legacy, message }
+      refresh ? `内容已更新 0.6.0 → ${CONTENT_VERSION}` : legacy ? `旧档已迁移 v${version} → v${SAVE_SCHEMA_VERSION}` : '', world.flags.legacyLedger?'旧账缺少一次性支出明细':'',getLocation(world)].filter(Boolean).join(' · ')
+    return { ok: true, source, state: world, savedAt: data.savedAt, migrated: legacy || refresh, message }
   } catch {
     return invalid
   }

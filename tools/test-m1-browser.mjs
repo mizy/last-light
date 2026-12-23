@@ -28,7 +28,17 @@ const url = `http://127.0.0.1:${server.address().port}/last-light/`
 report.url = url
 let browser, page
 const click = text => page.getByRole('button', { name:text, exact:typeof text === 'string' }).click()
-const shot = name => page.screenshot({ path:join(evidence, name + '.png') })
+const shot = async name => {
+  if (process.env.M6_SAMPLE && name!=='failure') {
+    const sample=await page.evaluate(()=>{
+      const stats=window.measure()
+      return {...stats,frames:stats.frames.filter(ms=>ms>=stats.clock-2500)}
+    })
+    report.samples??={}
+    report.samples[name]=sample
+  }
+  return page.screenshot({ path:join(evidence, name + '.png') })
+}
 const read = key => page.evaluate(k => JSON.parse(localStorage.getItem(k)), 'last-light-' + key)
 const see = text => page.getByText(text, {exact:true}).first().waitFor({state:'visible'})
 const act = async text => {
@@ -39,6 +49,7 @@ const act = async text => {
 async function open(ctx) {
   page = await ctx.newPage()
   page.setDefaultTimeout(6500)
+  if(process.env.M6_SAMPLE) await page.addInitScript((await import('./test-m6-browser.mjs')).observe)
   page.on('console', msg => {
     if (msg.type() === 'error' || /GL_INVALID|WebGL: too many errors|GL_OUT_OF_MEMORY/.test(msg.text())) report.errors.push(msg.text())
     report.console.push(msg.text())
@@ -188,11 +199,53 @@ async function originalRoute() {
   await ctx.close()
 }
 try {
-  browser = await chromium.launch({ channel:'chrome', headless:true, args:['--enable-unsafe-swiftshader'] })
+  const tabs=process.env.M1_ROUTE==='background'
+  let port
+  if(tabs){
+    const probe=createServer()
+    await new Promise(done=>probe.listen(0,'127.0.0.1',done))
+    port=probe.address().port
+    await new Promise(done=>probe.close(done))
+  }
+  browser = await chromium.launch({ channel:'chrome', headless:true,
+    ignoreDefaultArgs:tabs ? ['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling'] : [],
+    args:tabs ? ['--remote-debugging-port='+port] : ['--enable-unsafe-swiftshader'] })
   report.browser = browser.version()
-  if (['district','shelter','field'].includes(process.env.M1_ROUTE)) {
+  if(tabs){
+    const { background }=await import('./test-m6-browser.mjs')
+    // The default context belongs to this fresh temporary Chrome profile.
+    const raw=await chromium.connectOverCDP('http://127.0.0.1:'+port,{noDefaults:true})
+    try {
+      await background({ctx:raw.contexts()[0],open:async ctx=>{await open(ctx);return page},shot,record,json,read,fresh,click})
+    } finally {await raw.close()}
+  } else if(process.env.M1_ROUTE==='polish'){
+    const { polish }=await import('./test-m6-browser.mjs')
+    await polish({browser,open:async ctx=>{await open(ctx);return page},shot,record,json,url})
+  } else if (['district','shelter','field'].includes(process.env.M1_ROUTE)) {
     const { districtRoutes } = await import('./test-m2-browser.mjs')
-    await districtRoutes({ browser, open: async ctx => { await open(ctx); return page }, fresh, shot, read, record, json })
+    const offline=process.env.M6_OFFLINE==='1'
+    if(offline) assert(process.env.M1_ROUTE==='field' && process.env.M5_PLAN==='pair')
+    const start=async ctx=>{
+      await open(ctx)
+      if(offline && report.offlineFrom===undefined) {
+        await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+        await page.close()
+        await ctx.setOffline(true)
+        report.offlineFrom=report.responses.length
+        await open(ctx)
+        record('仅在标题页联网安装，关页禁网冷开，两周目共用存档空间')
+      }
+      if(offline) assert.equal(await page.evaluate(()=>navigator.onLine),false)
+      return page
+    }
+    await districtRoutes({ browser, open:start, fresh, shot, read, record, json })
+    if(offline) {
+      const requests=report.responses.slice(report.offlineFrom)
+      assert(requests.every(([,code,sw])=>code===200 && sw))
+      for(const part of ['Stage','District','Interior','Logistics','Courtyard'])
+        assert(requests.some(([path])=>path.includes('/'+part+'-')),part)
+      record('离线全程由 Service Worker 响应，四个区域均已加载')
+    }
   } else {
   if (process.env.M1_ROUTE !== 'street') await originalRoute()
   if (process.env.M1_ROUTE !== 'original') {
@@ -289,7 +342,9 @@ try {
   await see('已暂停')
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   report.cached = await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map(r => r.url))
-  assert(report.cached.some(path => path.endsWith('protagonist-v1.glb')))
+  assert(report.cached.some(path => path.includes('/Stage-')))
+  assert(report.cached.some(path => path.includes('/Interior-')))
+  assert(report.cached.every(path => !path.endsWith('.glb')))
   await page.close()
   await ctx.setOffline(true)
   await open(ctx)
@@ -301,7 +356,8 @@ try {
   assert.match(await page.locator('.objective').innerText(),/救助完成/)
   assert.equal(await page.evaluate(() => navigator.onLine), false)
   assert.deepEqual(await read('slot2'),manual)
-  assert(report.responses.some(([path,code,sw]) => path.endsWith('.glb') && code === 200 && sw))
+  assert(report.responses.some(([path,code,sw]) => path.includes('/Stage-') && code === 200 && sw))
+  assert(report.responses.every(([path])=>!path.endsWith('.glb')))
   record('06:00 日报、重开隔离、在线缓存后关页禁网重开，离线恢复同一存档')
   const safeBeforeLeave = await read('save')
   await page.evaluate(() => {

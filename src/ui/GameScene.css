@@ -218,3 +218,19 @@ footer span { color:var(--dim); }
 @media (min-width:1000px) and (pointer:fine) {
   .field .action {left:auto;right:36px;transform:none}
 }
+.stage-loading,.stage-message { position:absolute;inset:0;display:grid;place-content:center;gap:16px;color:#e5cda1;pointer-events:none;letter-spacing:.11em;background:#122630 }
+.stage-message {z-index:8;pointer-events:auto;display:grid;place-content:normal}
+.settings-panel select {color:#e9eee9;border:1px solid var(--line);padding:9px 15px;background:#18343b}
+.settings-panel input[type=range] {flex:1;min-width:75px;height:32px}
+.settings-panel output {width:44px;font-size:13px;color:var(--amber)}
+.touch-controls button:active {background:#42736a;box-shadow:inset 0 0 0 2px #ffd284}
+.touch-controls {touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+@media(pointer:coarse) {
+  .hud {padding: max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .touch-controls button {font-size:15px;font-weight:600}
+}
+
+@media(pointer:coarse),(max-width:760px) {
+  .touch-actions button {font-size:13px;letter-spacing:0}
+  .foe-tag {font-size:10px;padding:2px 4px}
+}

@@ -1,5 +1,5 @@
 export const SAVE_SCHEMA_VERSION = 6
-export const CONTENT_VERSION = '0.6.0'
+export const CONTENT_VERSION = '1.0.0'
 
 export const SCENE_IDS = [
   'prep.evening', 'prep.day7', 'prep.day6', 'prep.day5', 'prep.day4', 'prep.day3', 'prep.day2', 'prep.day1',

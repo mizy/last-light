@@ -4,7 +4,7 @@ import { fieldCover } from './field-map'
 import { canDepart } from './shelter'
 import type { GameState } from './game-state'
 import { atWard, vanStatus, facilities, personVisible, patientPlace, patientPoint, patientNames, dutyPosition } from './shelter'
-import { isSite, type Room } from './district'
+import { isSite, weather, type Room } from './district'
 import type { Vec2 } from './types'
 import { getNearbyInteractions } from './game-state'
 import { districtMap, logisticsMap } from './district-map'
@@ -45,6 +45,8 @@ export type WorldSnapshot = {
   readonly upgrades:GameState['bunkerUpgrades']
   readonly cover:ReturnType<typeof fieldCover>
   readonly night:boolean
+  readonly weather:string
+  readonly working:boolean
   readonly target:string|null
   readonly destination?:string
   readonly foes:GameState['enemies']
@@ -86,6 +88,7 @@ export function createWorldSnapshot(state: GameState): WorldSnapshot {
   return {
     yard,gateways:!!canDepart(state),upgrades:state.bunkerUpgrades,combat:state.field,
     cover:yard?yardCover:state.mode==='district'?[]:fieldCover(state.mode,state.worldSeed,state.field.broken),
+    weather:weather(state),working:state.district.searchUntil!==null || !!state.field.task,
     night:!!yard?.live || state.clock.minuteOfDay>=1200 || state.clock.minuteOfDay<360,
     target:state.selectedTargetId,destination:state.expedition?.currentNode,foes:state.enemies,
     van:vanStatus(state),ward,clinic:f.medical,waterOn:f.pump,

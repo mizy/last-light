@@ -29,6 +29,7 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
     }
     const pos = async () => (await page.locator('.survey').innerText()).match(/\d+/g).map(Number)
     async function move(axis,to) {
+      await page.locator('.survey').waitFor()
       const from = await pos()
       const delta = to-from[axis]
       if (Math.abs(delta)<=8) return
@@ -71,6 +72,7 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
       assert.equal(saved.district.night,stage)
       assert.deepEqual(await read('save'),safe)
       await click('继续游戏')
+      await page.locator('.stage-loading').waitFor({state:'hidden'})
       assert.deepEqual(await pos(),[Math.round(saved.player.position.x),Math.round(saved.player.position.y)])
       record(route+' 刷新续玩 '+stage+' @'+await pos())
       return saved
@@ -78,6 +80,7 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
     async function search(id) {
       await y(100)
       await action('搜索 ·')
+      if(process.env.M6_SAMPLE && ['water','substation','pharmacy'].includes(id)) await photo('search-'+id)
       if (id === 'bunker') {
         await action('取消搜索')
         assert.equal((await auto()).district.searched.length,0)
@@ -102,6 +105,7 @@ export async function districtRoutes({ browser, open, fresh, shot, read, record,
       await action('开门','f')
       assert.equal((await auto()).district.room,id)
       await search(id)
+      if(process.env.M6_SAMPLE && ['water','substation'].includes(id)) await photo('motor-'+id)
       if (id === 'tower') {
         await y(190); await x(333)
         await action('登上屋顶连桥')
